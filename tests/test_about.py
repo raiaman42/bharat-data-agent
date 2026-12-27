@@ -44,6 +44,9 @@ hello""".splitlines()
 class T(unittest.TestCase):
     def setUp(self):
         self.db, config.DB = config.DB, DB
+        local = mock.patch.dict("os.environ", BHARAT_PUBLIC="")  # the public site's build runs these tests with it on
+        local.start()
+        self.addCleanup(local.stop)
 
     def tearDown(self):
         config.DB = self.db

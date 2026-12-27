@@ -9,6 +9,7 @@
 """
 import argparse
 import json
+import os
 import re
 import shutil
 import sqlite3
@@ -50,8 +51,8 @@ def git(*a):
     return p.stdout
 
 
-def tests(folder):
-    p = sh(sys.executable, "-m", "unittest", "discover", "tests", cwd=folder)
+def tests(folder, **env):
+    p = sh(sys.executable, "-m", "unittest", "discover", "tests", cwd=folder, env={**os.environ, **env})
     return p.returncode == 0, p.stderr[-3000:]
 
 
@@ -95,6 +96,9 @@ def main():
     ok, out = tests(ROOT)
     if not ok:
         bad.append("tests fail:\n" + out)
+    ok, out = tests(ROOT, BHARAT_PUBLIC="1", BHARAT_OWNER_TOKEN="x" * 32)  # as in the public site's build
+    if not ok:
+        bad.append("tests fail with the public site's settings:\n" + out)
     with tempfile.TemporaryDirectory() as tmp:
         old = Path(tmp) / "old"
         git("worktree", "add", "--detach", str(old), base)

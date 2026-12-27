@@ -20,3 +20,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover tests
       - run: python start.py --help
+      - name: Tests with the public site's settings
+        run: python -m unittest discover -s tests
+        env:
+          BHARAT_PUBLIC: "1"
+          BHARAT_OWNER_TOKEN: not-a-real-token-only-for-tests
