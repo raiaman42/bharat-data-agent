@@ -200,10 +200,24 @@ def boot(opts):
             print(f"  Model warmed up in {time.time() - t:.0f} s", flush=True)
         except (OSError, RuntimeError) as e:
             print(f"  Could not warm up the model, so its first answer will be slower: {e}", flush=True)
-    except SystemExit as e:
-        stage(f"Could not start: {e}")
-    except Exception as e:
-        stage(f"Could not start: {type(e).__name__}: {e}")
+    except (SystemExit, Exception) as e:
+        why = str(e) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"
+        stage(f"Could not start: {why}")
+        if update.state().get("trial"):  # the version installed a moment ago does not start here
+            update.undo()
+            print("  The previous version is back. Restarting.", flush=True)
+            end_children()
+            restart()
+
+
+def end_children():
+    for p in children:
+        p.terminate()
+    for p in children:
+        try:
+            p.wait(3)
+        except subprocess.TimeoutExpired:  # it finishes the current answer before it exits
+            p.kill()
 
 
 def look_after(web, again):
@@ -257,13 +271,7 @@ def main():
         print("\nStopping")
     finally:
         mcp.stop()
-        for p in children:
-            p.terminate()
-        for p in children:
-            try:
-                p.wait(3)
-            except subprocess.TimeoutExpired:  # it finishes the current answer before it exits
-                p.kill()
+        end_children()
     if again.is_set():
         web.server_close()
         restart()

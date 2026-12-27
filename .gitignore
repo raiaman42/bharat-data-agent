@@ -27,3 +27,5 @@ venv/
 data/misses.db*
 data/update.json
 backups/
+# Python packages
+*.whl

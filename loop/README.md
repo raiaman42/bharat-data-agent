@@ -22,5 +22,5 @@ How a question the app failed on becomes a fix.
 
 ## Going back
 
-- On the Mac: `python3 update.py --undo`, then restart the app. It also goes back by itself if a new version fails to start twice.
+- On the Mac: `python3 update.py --undo`, then restart the app. It also goes back by itself if a new version does not start.
 - For everyone: revert the batch's commit on `main`.
