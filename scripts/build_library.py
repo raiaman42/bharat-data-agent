@@ -157,9 +157,9 @@ def download(chosen, work, key, minutes, workers):
             return
         rows, first, bad = [], None, 0
         while first is None or len(rows) < int(first.get("total") or 0):
-            pace.wait()
-            if time.time() > end:
+            if pace.next > end:  # no request can start in time
                 return
+            pace.wait()
             try:
                 j = get("resource/" + r["id"], 1, 30, **{"api-key": key, "limit": ROWS, "offset": len(rows)})
             except Limited:
