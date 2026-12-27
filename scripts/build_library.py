@@ -9,13 +9,13 @@ downloads the rest, most useful first. It can be stopped and run again: what is 
 import argparse
 import collections
 import gzip
+import http.client
 import json
 import os
 import re
 import sys
 import threading
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import library, store  # noqa: E402
 
 CHOSEN = Path(__file__).with_name("library_datasets.json.gz")  # what pick() chose, because reading the catalogue takes long
-API = "https://api.data.gov.in/"
+HOST = "api.data.gov.in"
 PAGE, ROWS = 400, 300  # a table with more rows is not a national summary
 CATALOGUE = [{"filters[org]": "Rajya Sabha"}] + [{"filters[title]": w} for w in (
     "State", "India", "Production", "Price", "Rainfall", "Temperature", "Export", "Import", "Electricity", "Tourist", "Railway", "GDP", "Index", "Foodgrains")]
@@ -51,23 +51,49 @@ class Limited(Exception):
     """data.gov.in asked for a pause."""
 
 
-problems = collections.Counter()
+problems, opened = collections.Counter(), collections.Counter()
+
+
+local = threading.local()
+
+
+def ask(address, wait):
+    """(status, body) over a connection that stays open, so that thousands of requests don't need thousands of connections."""
+    c = getattr(local, "link", None)
+    if not c:
+        proxy = urllib.parse.urlsplit(urllib.request.getproxies().get("https", ""))
+        c = http.client.HTTPSConnection(proxy.hostname or HOST, proxy.port, timeout=wait)
+        if proxy.hostname:
+            c.set_tunnel(HOST)
+    local.link = None  # kept only if this request goes well
+    try:
+        c.request("GET", address, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; bharat-data-agent)"})
+        r = c.getresponse()
+        body = r.read()
+    except BaseException:
+        c.close()
+        raise
+    if r.will_close:
+        c.close()
+        opened["closed by the server"] += 1
+    else:
+        local.link = c
+    return r.status, body
 
 
 def get(route, tries=5, wait=90, **q):
-    req = urllib.request.Request(f"{API}{route}?{urllib.parse.urlencode({'format': 'json', **q})}",
-                                 headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; bharat-data-agent)"})
+    address = f"/{route}?{urllib.parse.urlencode({'format': 'json', **q})}"
     for attempt in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=wait) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403):
-                sys.exit(f"data.gov.in refused the key (HTTP {e.code}).")
-            if e.code == 429:
+            status, body = ask(address, wait)
+            if status in (401, 403):
+                sys.exit(f"data.gov.in refused the key (HTTP {status}).")
+            if status == 429:
                 raise Limited
-            problems[f"HTTP {e.code}"] += 1
-        except Exception as e:  # a timeout, a cut connection or broken JSON
+            if status == 200:
+                return json.loads(body)
+            problems[f"HTTP {status}"] += 1
+        except (OSError, http.client.HTTPException, ValueError) as e:  # a timeout, a cut connection or broken JSON
             problems[type(e).__name__] += 1
         if attempt + 1 < tries:
             time.sleep(2 ** attempt)
@@ -187,7 +213,7 @@ def download(chosen, work, key, minutes, workers):
     def report():
         while time.time() < end:
             time.sleep(60)
-            print(f"{time.strftime('%H:%M')} {dict(seen)} {dict(problems)} gap {pace.gap:.1f} s, {pace.rests} rests", flush=True)
+            print(f"{time.strftime('%H:%M')} {dict(seen)} {dict(problems)} {dict(opened)} gap {pace.gap:.1f} s, {pace.rests} rests", flush=True)
     threading.Thread(target=report, daemon=True).start()
     with ThreadPoolExecutor(workers) as ex:
         list(ex.map(one, chosen))
