@@ -410,8 +410,19 @@ def short_explanation(run, question, body):
     if text and text[-1] not in ".!?])*।":  # cut off by the length limit: keep the whole sentences
         text = re.match(r"(?s)(.*[.!?।](?=\s))?", text)[0] or text
     text = fix_citations(text, body)
-    kept = [x for x in re.split(r"(?<=[.!?।])\s+(?!\[)", text) if not unsupported(x, body + question)]
-    if len(" ".join(kept)) < len(text) - 5:  # a figure that is not in the data: leave the sentence out
+    # The few figures shown can also be subtracted from each other: "exceeding capacity by 37,983".
+    shown = {float(n) for n in numbers(facts)}
+
+    def fits(x):
+        line = {float(n) for n in numbers(x)} & shown
+        gaps = " ".join(repr(round(abs(a - b), 6)) for a in line for b in shown)
+        return not unsupported(x, f"{body} {question} {gaps}")
+    parts = re.split(r"(?<=[.!?।;])\s+(?!\[)", text)
+    kept = [x for x in parts if fits(x)]
+    if not kept:
+        kept = ["The figures above are what this data shows. It does not give reasons for them."]
+    elif len(kept) < len(parts):  # a figure that is not in the data: leave that part out
+        kept[-1] = re.sub(r";$", ".", kept[-1])
         kept.append("(Part of the explanation was left out because it used a figure that is not in the data.)")
     return " ".join(kept) + ("\n\n*The figures were read from the table; the model wrote only the explanation. "
                              "For a longer analysis, start with /model.*")

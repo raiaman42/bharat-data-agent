@@ -154,6 +154,12 @@ class T(unittest.TestCase):
         self.assertIn("It is first.", out)
         self.assertIn("left out", out)
         self.assertNotIn("54,321", out)
+        long = "This data cannot tell why; it only shows 96,383 inmates, exceeding capacity by {} inmates [1]."
+        self.assertIn("37,983", self.explain(long.format("37,983")))  # 96,383 - 58,400, both shown
+        out = self.explain(long.format("47,983"))
+        self.assertIn("This data cannot tell why.", out)
+        self.assertNotIn("47,983", out)
+        self.assertIn("does not give reasons", self.explain("It has 54,321 inmates [1]."))
         self.assertTrue("It is first [1].\n" in self.explain("It is first [1]. The data cannot"))
 
 

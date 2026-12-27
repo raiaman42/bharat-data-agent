@@ -94,13 +94,14 @@ Try:
 - two-part questions: `Which state had the most jail inmates in 2017 and what was the occupancy rate there?`
 - links between two datasets: `Is there a relationship between toilets built and jail inmates?`
 
-For "why" and "explain" questions, the closest figures appear at once. The model then writes up to two sentences about them, and a sentence with a figure that is not in the data is left out.
+For "why" and "explain" questions, the closest figures appear at once. The model then writes up to two sentences about them, and any part with a figure that the data doesn't support is left out.
 
 Times on an Intel MacBook Air (2-core i3, 8 GB of memory), one run each. "Before" is the same question answered by the model and its tools:
 
 | Question | Before | Now |
 |---|---|---|
 | How did the MGNREGA wage grow from 2014-15 to 2018-19? | 6 min 47 s | 0.2 s |
+| The same question, sent to the full model with `/model` | 6 min 47 s | 1 min 31 s |
 | What share of jail inmates are in Uttar Pradesh? | 4 min 36 s, and wrong | 0.1 s, and right |
 | Why does Uttar Pradesh have so many jail inmates? | 7 min 36 s | Figures in 0.1 s, explanation done in 35 s |
 
