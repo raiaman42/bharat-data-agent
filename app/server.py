@@ -5,7 +5,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import agent, config, ingest, store, tools
+from . import agent, config, ingest, quick, store, tools
 
 INDEX = config.ROOT / "app" / "static" / "index.html"
 
@@ -78,6 +78,7 @@ class Handler(BaseHTTPRequestHandler):
         keys = ("id", "title", "org", "rows", "total", "url", "fetched_at")
         return {**config.state, "workspace": str(config.WORKSPACE), "has_key": bool(config.api_key()),
                 "datasets": [{k: d[k] for k in keys} for d in store.datasets()],
+                "examples": quick.examples(),
                 "commands": [{"name": k, "description": v} for k, v in agent.commands().items()]}
 
     def get_sessions(self, arg, q, body):

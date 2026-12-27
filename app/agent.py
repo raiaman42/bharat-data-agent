@@ -5,7 +5,7 @@ import threading
 import time
 import uuid
 
-from . import config, llm, mcp, store, tools
+from . import config, llm, mcp, quick, store, tools
 
 MAIN = """You are Bharat Data Agent, running fully on the user's computer. You answer questions about Indian \
 government open data from data.gov.in and do file and command work in the workspace folder.
@@ -326,7 +326,8 @@ def catalogue():
 
 
 def commands():
-    out = {"compact": "Summarise the chat to free up context", "init": "Describe the workspace in MEMORY.md"}
+    out = {"compact": "Summarise the chat to free up context", "init": "Describe the workspace in MEMORY.md",
+           "model": "Ask the model, even when an instant answer exists"}
     for p in sorted((config.CONFIG / "commands").glob("*.md")):
         out[p.stem] = p.read_text("utf-8").strip().splitlines()[0][:100]
     return out
@@ -337,6 +338,8 @@ def expand(text):
     m = re.match(r"/([\w-]+)\s*(.*)", text, re.S)
     if not m:
         return text
+    if m[1] == "model":
+        return m[2]
     if m[1] == "init":
         return ("Look through the workspace with glob and read_file, then write MEMORY.md: a short description of "
                 "what is here and how to work with it. Keep anything useful that is already in MEMORY.md.")
@@ -351,6 +354,29 @@ def prompt(text, delegate=True):
     if delegate and re.search(r"\bsub-?\s?agents?\b", out, re.I):
         return out + AGENT_HINT
     return out + SQL_HINT if RANKING.search(out) else out
+
+
+def instant(run, text):
+    """Answer from the tables in milliseconds when the question is one the app fully understands."""
+    try:
+        hit = quick.answer(text)
+    except Exception as e:  # never let the shortcut break a chat
+        print(f"  Instant answer failed, using the model: {e!r}")
+        return None
+    if not hit:
+        return None
+    body, d = hit
+    n = run.cite(d["title"], d["url"], f"Read directly from table {d['table_name']}")
+    out = (body.replace("[1]", f"[{n}]") + "\n\n*Instant answer, read from the table without the model. "
+           "To ask the model instead, start with /model.*")
+    run.emit("token", agent="main", text=out)
+    return out
+
+
+def warm():
+    """Let the model read its standing instructions before the first question, so that question starts sooner."""
+    specs = list(tools.SPECS.values()) + mcp.specs()
+    llm.chat([{"role": "system", "content": system("ask")}, {"role": "user", "content": "Hi"}], specs, max_tokens=1)
 
 
 def system(mode):
@@ -380,6 +406,10 @@ def turn(session, text, mode, send):
             run.emit("token", agent="main", text=answer)
             return
         session.checkpoints = {}
+        answer = instant(run, text) or ""
+        if answer:
+            session.history += [{"role": "user", "content": text}, {"role": "assistant", "content": answer}]
+            return
         if size(session.history) > config.CTX * 0.45:
             session.history.append({"role": "user", "content": prompt(text)})
             session.history = compact(session.history, run.stop)

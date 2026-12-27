@@ -139,7 +139,7 @@ class T(unittest.TestCase):
 
     def test_ranking_hint(self):
         seen = script("ok", "ok")
-        run("Which state had the highest output?")
+        run("/model Which state had the highest output?")
         run("hello")
         self.assertIn("App note", seen[0][-1]["content"])
         self.assertNotIn("App note", seen[1][-1]["content"])
@@ -162,6 +162,13 @@ class T(unittest.TestCase):
     def test_each_dataset_has_its_own_number(self):
         r = agent.Run(agent.Session(), "ask", lambda e: None)
         self.assertEqual([r.cite("A", "u", "x"), r.cite("B", "u", "x"), r.cite("A", "u", "y")], [1, 2, 1])
+
+    def test_instant_answer_skips_the_model(self):
+        script()  # any call to the model would fail
+        s, evs = run("Which state had the highest rice price?")
+        self.assertIn("**Assam**", s.messages[-1]["content"])
+        self.assertEqual(s.messages[-1]["sources"][0]["title"], "Rice output")
+        self.assertEqual([m["role"] for m in s.history], ["user", "assistant"])
 
     def test_ranking_from_search_alone_is_rechecked(self):
         seen = script([call("list_datasets", table="rice")], "Bihar is highest",

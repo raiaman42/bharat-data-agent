@@ -253,9 +253,9 @@ function sideOpen(o){$("side").classList.toggle("open",o);$("scrim").classList.t
 function setView(v,title){view=v;$("scroll").replaceChildren(v);$("title").textContent=title||"New chat";bottom()}
 function newChat(){openReq++;sid=null;shown=null;const v=h("div",{class:"thread"});setView(v);drawEmpty();drawPanel();sideOpen(false);markSession();sync();$("input").focus()}
 function drawEmpty(){if(!view||(view.childElementCount&&!view.querySelector(".empty")))return;
-  const ds=(status&&status.datasets)||[],q=[t=>"What does "+t+" show?",t=>"Which columns does "+t+" have, and what do they mean?",t=>"What are the highest and lowest values in "+t+"?",t=>"Are there gaps or missing values in "+t+"?"];
-  view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},"Answers come from the data.gov.in datasets loaded on this computer, with sources. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
-    ds.length?h("div",{class:"ex"},q.map((f,i)=>f(ds[i%ds.length].title)).map(t=>h("button",{onclick:()=>send(t)},t))):ready?h("button",{class:"pri",onclick:()=>{sideOpen(true);tab("data")}},"Add a dataset"):null))}
+  const ds=(status&&status.datasets)||[],ex=(status&&status.examples)||[];
+  view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},"Answers come from the data.gov.in datasets loaded on this computer, with sources. Rankings, totals and look-ups are instant; open-ended questions go to the model and take longer. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
+    ex.length?h("div",{class:"ex"},ex.map(t=>h("button",{onclick:()=>send(t)},t))):ready&&!ds.length?h("button",{class:"pri",onclick:()=>{sideOpen(true);tab("data")}},"Add a dataset"):null))}
 async function openSession(id){const req=++openReq;sideOpen(false);if(run&&run.sid===id){sid=id;shown=run.turn;setView(run.view,run.title);drawPanel();markSession();sync();return}
   try{const s=await api("/api/sessions/"+encodeURIComponent(id));if(req!==openReq)return;const v=h("div",{class:"thread"});let last=null;
     for(const m of s.messages||[]){if(m.role==="user")v.append(h("div",{class:"user"},str(m.content)));else{const t=new Turn(false);if(m.sources)t.setSources(m.sources);for(const e of m.steps||[])t.on(e);if(m.content){t.endBlock(t.lane("main"),true);t.text(t.lane("main"),str(m.content))}t.finish();v.append(t.el);last=t}}

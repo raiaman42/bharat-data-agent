@@ -83,6 +83,8 @@ Try:
 
 **Permission modes.** *Ask before changes* asks before every command, web page and file change. *Accept edits* stops asking for file changes only. *Plan only* reads and plans, and changes nothing.
 
+**Instant answers.** Rankings, totals, look-ups and comparisons that fit one table are read straight from it, without the model, and say so. Start a question with `/model` to ask the model instead.
+
 **Commands.** Type `/` to see them: `/compact` shortens a long chat, `/init` describes your workspace in `MEMORY.md`, `/undo` takes back the last turn's file edits, and `/top <topic>` ranks something. Add your own in `config/commands/*.md`.
 
 **Add a dataset.** Register for free on data.gov.in and copy your API key from My Account. Paste it in the Datasets tab, then add a resource ID such as `9ef84268-d588-465a-a308-a864a43d0070`. The tab loads up to 1,000 rows; use `--ingest` with `--max-rows` for more. The key is kept in `config/secrets.json`, which git ignores.
@@ -111,6 +113,8 @@ Browser ── app/server.py ── app/agent.py ──┬── search_data   v
                       llama.cpp servers: Qwen3-4B (answers), all-MiniLM-L6-v2 (search)
 ```
 
+Each question first goes to `app/quick.py`. If every meaningful word fits one table (its title, columns, values or years), the app answers from that table at once. If a word is left over, or two tables fit equally well, the model and its tools take the question.
+
 | Job | Model | Why this one |
 |---|---|---|
 | Search | [all-MiniLM-L6-v2](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) | The most downloaded model on Hugging Face (135M in the last month, checked 27 December 2026) |
@@ -122,6 +126,7 @@ The app downloads GGUF versions of them by [second-state](https://huggingface.co
 |---|---|
 | `start.py` | Downloads what is missing and starts everything |
 | `app/agent.py` | Agent loop, permissions, sub-agents, answer checks, chats |
+| `app/quick.py` | Instant answers, read from the tables without the model |
 | `app/tools.py` | The tools and their limits |
 | `app/store.py` | Dataset tables, search index and read-only SQL |
 | `app/ingest.py` | data.gov.in downloads |
@@ -135,6 +140,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Private.** The models run on your computer, so your questions and files are not sent to an AI service. After the first start it works offline. Only web pages, commands and MCP servers that you allow can go online.
 - **Free to run.** There are no model API fees.
 - **Simple to install.** One command, and only the Python standard library.
+- **Instant answers to common questions.** Rankings, totals, look-ups and comparisons that fit one table took under a second on our test server, and no model is involved that could invent a figure.
 - **Answers from the whole table.** Rankings and totals come from SQL, not from the few rows a search returns.
 - **Checks on the model.** Figures that appear in no tool result are sent back to the model once, and marked if they remain. Published "Total" rows are kept out of rankings.
 - **Sources.** Answers cite datasets, and the panel links to the dataset's page on data.gov.in where one was found (7 of the 13 datasets; the others link to the home page).
@@ -143,8 +149,9 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 
 ## Limitations
 
-- **It can be wrong.** A 4B model makes mistakes. In early tests it named the wrong state in rankings and invented wage figures. The checks fixed the cases we tested, but only a handful of questions have been tried with the real model, so there is no accuracy score yet. They can't catch a real figure used for the wrong thing. Compare important figures with the source.
-- **It is slow without a graphics chip.** On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower: on an Intel MacBook Air (2-core i3, 8 GB of memory), one ranking question took 8 min 47 s with a 16,384-token context, and was right. The app now uses a smaller context on such computers to save memory. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
+- **Instant answers are narrow.** They work in English, on one table at a time, and depend on matching words. The included tests cover 25 questions with known answers and 25 that must go to the model. They were written along with the feature, so they are not an independent accuracy score. An instant answer can still read a question differently from how you meant it, so check the column and source it names.
+- **The model can be wrong.** A 4B model makes mistakes. In early tests it named the wrong state in rankings and invented wage figures. The checks fixed the cases we tested, but only a handful of questions have been tried with the real model, so there is no accuracy score yet. They can't catch a real figure used for the wrong thing. Compare important figures with the source.
+- **Open-ended questions are slow without a graphics chip.** These go to the model. On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower: on an Intel MacBook Air (2-core i3, 8 GB of memory), the model took 8 min 47 s for one ranking question, before the app had instant answers and a smaller context for such computers. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
 - **Little data so far.** It has 13 datasets with 1,608 rows, fetched on 27 December 2026. Most cover years between 2014 and 2022, and the temperature series ends in 2012. Air quality has 300 of 3,892 rows. Mandi prices are one day's snapshot. Nothing updates by itself.
 - **English only, in practice.** The search model is trained mainly on English, so expect weaker results in Hindi and other Indian languages. They have not been tested.
 - **Some features are lightly tested.** Search, SQL, citations, parallel sub-agents, approvals and saving a file were tried with the real model. Undo, plan mode, `/compact`, hooks and MCP have only been tested with scripted replies. Adding a dataset from the interface and the 14B model have not been tested.
@@ -157,7 +164,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 
 Most useful first:
 
-1. **Measure accuracy.** Build a set of about 100 questions with known answers and score every change and model against it.
+1. **Measure accuracy.** Have someone else write about 100 questions with known answers, and score instant answers, the model and every change against them.
 2. **More and fresher data.** Refresh datasets on a schedule, load complete tables, and search the data.gov.in catalogue from inside the app.
 3. **Better models.** Offer a mid-size choice for small laptops. In a quick test, Qwen3-1.7B got 2 of 3 questions right.
 4. **Indian languages.** Use a multilingual search model such as `BAAI/bge-m3`, and test Hindi questions.

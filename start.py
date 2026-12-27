@@ -22,7 +22,7 @@ from pathlib import Path
 if sys.version_info < (3, 9):
     sys.exit("Python 3.9 or newer is needed: https://www.python.org/downloads/")
 
-from app import config, ingest, llm, mcp, server, store  # noqa: E402
+from app import agent, config, ingest, llm, mcp, quick, server, store  # noqa: E402
 
 RUNTIME = config.ROOT / "runtime"
 MODELS = config.ROOT / "models"
@@ -160,11 +160,13 @@ def memory():
 
 def tune():
     """Settings for this computer. BHARAT_CTX wins over the memory check."""
-    ram = memory()
+    ram, cache = memory(), 2048
     if 0 < ram < 10e9 and "BHARAT_CTX" not in os.environ:
         config.CTX = 8192  # saves about 1.2 GB with the 4B model
+        cache = 400
     # The graphics chips in Intel Macs are slower than the processor here and can give garbled text.
-    return ["--device", "none"] if platform.system() == "Darwin" and platform.machine() == "x86_64" else []
+    cpu = platform.system() == "Darwin" and platform.machine() == "x86_64"
+    return ["--cache-ram", cache] + (["--device", "none"] if cpu else [])  # llama.cpp may otherwise cache up to 8 GB
 
 
 def boot(opts):
@@ -189,6 +191,13 @@ def boot(opts):
                     print(f"  Skipped {rid}: {e}")
         config.state.update(ready=True, stage="Ready")
         print(f"\n  Ready: http://127.0.0.1:{config.PORT}   (Ctrl+C to stop)\n", flush=True)
+        quick.tables()
+        t = time.time()
+        try:
+            agent.warm()
+            print(f"  Model warmed up in {time.time() - t:.0f} s", flush=True)
+        except (OSError, RuntimeError) as e:
+            print(f"  Could not warm up the model, so its first answer will be slower: {e}", flush=True)
     except SystemExit as e:
         stage(f"Could not start: {e}")
     except Exception as e:
