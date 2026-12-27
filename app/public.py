@@ -175,6 +175,10 @@ class Handler(BaseHTTPRequestHandler):
         size = self.headers.get("Content-Length") or ""
         if not size.isdecimal() or int(size) > MAX_BODY:
             self.close_connection = True
+            # Closing with unread data can cut the connection before the visitor sees the reason, so read a little of it away.
+            left = min(int(size), 10 * MAX_BODY) if size.isdecimal() else 0
+            while left > 0 and (got := self.rfile.read(min(left, 65536))):
+                left -= len(got)
             raise Refused(413, "That message is too large.")
         raw = self.rfile.read(int(size))
         if self.headers.get("X-App") != "1":  # other sites cannot send this header from a visitor's browser
