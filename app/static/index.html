@@ -55,6 +55,14 @@ code{font:.88em var(--mono);background:var(--tint);padding:1px 5px;border-radius
 pre{font:13px/1.5 var(--mono);background:var(--side);border:1px solid var(--line);border-radius:7px;padding:10px 12px;overflow:auto;margin:.6em 0;max-height:420px}pre code{background:none;padding:0;font:inherit}
 pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
 .tw{overflow-x:auto;margin:.8em 0}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--line);padding:6px 12px 6px 0;text-align:left;vertical-align:top;overflow-wrap:normal}th{border-bottom:2px solid var(--accent)}
+.chart{margin:.4em 0 1em;padding:14px 16px 6px;background:var(--card);border:1px solid var(--line);border-radius:10px;--s0:#257de0;--s1:#f47230;--s2:#00b894;--s3:#f2a600}
+@media(prefers-color-scheme:dark){.chart{--s0:#338ced;--s1:#e76624;--s2:#00a888;--s3:#d28e05}}
+.chart figcaption{font-weight:600;font-size:14px;line-height:1.4;margin-bottom:8px}.chart p.small{margin:4px 0}.cw{overflow-x:auto}.chart svg{display:block;width:100%;min-width:520px;font:12px var(--sans)}
+.chart text{fill:var(--mute);font-variant-numeric:tabular-nums}.chart .lab,.chart .val{fill:var(--ink)}.chart .on{font-weight:700}.gr{stroke:var(--line)}.bar{fill:var(--s0)}.bar.dim{opacity:.45}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.dot{stroke:var(--card);stroke-width:2}.cross{stroke:var(--mute);opacity:0}.hit:hover .cross{opacity:1}.hit:hover .bar{opacity:.8}
+.ln.s0{stroke:var(--s0)}.ln.s1{stroke:var(--s1)}.ln.s2{stroke:var(--s2)}.ln.s3{stroke:var(--s3)}.dot.s0{fill:var(--s0)}.dot.s1{fill:var(--s1)}.dot.s2{fill:var(--s2)}.dot.s3{fill:var(--s3)}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;margin-bottom:6px}.leg i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}.leg .s0{background:var(--s0)}.leg .s1{background:var(--s1)}.leg .s2{background:var(--s2)}.leg .s3{background:var(--s3)}
+.chart details summary{padding-left:0}#tip{position:fixed;z-index:50;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.4;padding:6px 10px;border-radius:6px;white-space:pre;display:none}
 .cite{font-size:.8em;font-weight:600;text-decoration:none;background:var(--tint);border-radius:4px;padding:1px 5px;margin:0 1px}
 details.tool,details.agent{border:1px solid var(--line);border-radius:8px;margin:7px 0;background:var(--card)}
 summary{cursor:pointer;display:flex;gap:8px;align-items:center;padding:6px 11px;font-size:13px;min-height:34px;border-radius:8px}
@@ -154,7 +162,7 @@ function renderMd(src,cites){
     return h+(ord?"</ol>":"</ul>")};
   while(i<L.length){const l=L[i];let m;
     if(!l.trim()){i++;continue}
-    if(m=l.match(/^\s*(```|~~~)/)){const b=[];i++;while(i<L.length&&!L[i].trim().startsWith(m[1]))b.push(L[i++]);i++;out.push(park("<pre><code>"+esc(b.join("\n"))+"</code></pre>"));continue}
+    if(m=l.match(/^\s*(```|~~~)/)){const b=[];i++;while(i<L.length&&!L[i].trim().startsWith(m[1]))b.push(L[i++]);i++;const ch=/^\s*```chart\s*$/.test(l)&&chart(b.join("\n"));out.push(ch?park(ch):park("<pre><code>"+esc(b.join("\n"))+"</code></pre>"));continue}
     if(m=l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/)){const n=Math.min(m[1].length,4);out.push("<h"+n+">"+inline(m[2])+"</h"+n+">");i++;continue}
     if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){out.push("<hr>");i++;continue}
     if(isTable(i)){const hd=cells(l);let h='<div class="tw"><table><thead><tr>'+hd.map(c=>"<th>"+inline(c)+"</th>").join("")+"</tr></thead><tbody>";i+=2;
@@ -164,6 +172,32 @@ function renderMd(src,cites){
     if(/^\s*>/.test(l)){const b=[];while(i<L.length&&/^\s*>/.test(L[i]))b.push(inline(L[i++].replace(/^\s*>\s?/,"")));out.push("<blockquote>"+b.join("<br>")+"</blockquote>");continue}
     const b=[inline(l)];i++;while(i<L.length&&L[i].trim()&&!special(i))b.push(inline(L[i++]));out.push("<p>"+b.join("<br>")+"</p>")}
   return unpark(out.join("\n"))}
+/* A graph: {kind:"line"|"bar",title,x:[labels],xname,y:axis name,series:[{name,y:[numbers]}],mark:[labels]}. Returns "" when it is not valid. */
+const num=v=>v===null?"no figure":v.toLocaleString("en-US",{maximumFractionDigits:2});
+const short=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toFixed(2)+"B":a>=1e6?+(v/1e6).toFixed(2)+"M":a>=1e4?+(v/1e3).toFixed(1)+"K":String(+v.toFixed(6)).replace(/^(-?\d)(\d{3})$/,"$1,$2")};
+function ticks(lo,hi,n){const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(k=>k*p>=raw*.999)*p,o=[];for(let k=Math.floor(lo/s+1e-9);k*s<hi+s*.999;k++)o.push(+(k*s).toPrecision(12));return o}
+function chart(src){let c;try{c=JSON.parse(src)}catch(_){return""}
+  const S=c&&c.series,X=c&&c.x;if(!Array.isArray(S)||!Array.isArray(X)||!S.length||S.length>4||X.length<2||X.length>400)return"";
+  if(!S.every(s=>s&&Array.isArray(s.y)&&s.y.length===X.length&&s.y.every(v=>v===null||Number.isFinite(v))))return"";
+  const e=t=>esc(String(t)).replace(/"/g,"&quot;"),cut=(t,n)=>{t=String(t);return t.length>n?t.slice(0,n-1)+"…":t},vals=S.flatMap(s=>s.y).filter(v=>v!==null);if(!vals.length)return"";
+  const W=720,tip=i=>e(X[i]+"\n"+S.map(s=>(S.length>1?s.name+": ":"")+num(s.y[i])).join("\n"));let H,g="",note="";
+  if(c.kind==="bar"){const rh=26,L=Math.min(200,18+7.2*Math.max(...X.map(x=>cut(x,26).length))),R=84,T=8,lo=Math.min(0,...vals),hi=Math.max(0,...vals),tk=ticks(lo,hi,5),a=tk[0],b=tk[tk.length-1],px=v=>L+(v-a)/(b-a)*(W-L-R),mk=new Set(c.mark||[]);H=T+rh*X.length+26;
+    tk.forEach(v=>g+='<line class="gr" x1="'+px(v)+'" x2="'+px(v)+'" y1="'+T+'" y2="'+(H-24)+'"/><text x="'+px(v)+'" y="'+(H-8)+'" text-anchor="middle">'+short(v)+"</text>");
+    X.forEach((x,i)=>{const v=S[0].y[i],y=T+rh*i+5,h=16;g+='<g class="hit" data-tip="'+tip(i)+'"><rect x="0" y="'+(T+rh*i)+'" width="'+W+'" height="'+rh+'" fill="transparent"/><text class="lab'+(mk.has(x)?" on":"")+'" x="'+(L-8)+'" y="'+(y+12)+'" text-anchor="end">'+e(cut(x,26))+"</text>";
+      if(v!==null){const x0=px(0),w=Math.abs(px(v)-x0),r=Math.min(4,w),d=v<0?-1:1;g+='<path class="bar'+(mk.size&&!mk.has(x)?" dim":"")+'" d="M'+x0+" "+y+"h"+d*(w-r)+"q"+d*r+" 0 "+d*r+" "+r+"v"+(h-2*r)+"q0 "+r+" "+-d*r+" "+r+"h"+-d*(w-r)+'z"/><text class="val" x="'+(px(Math.max(v,0))+6)+'" y="'+(y+12)+'">'+num(v)+"</text>"}
+      g+="</g>"})}
+  else{H=330;const B=30,T=14,mn=Math.min(...vals),mx=Math.max(...vals),zero=mn>=0&&mn<.4*mx,tk=ticks(zero?0:mn,mx,5),a=tk[0],b=tk[tk.length-1],L=16+7*Math.max(...tk.map(v=>short(v).length)),R=S.length>1?26:58,n=X.length,px=i=>L+8+i/(n-1)*(W-L-R-8),py=v=>H-B-(v-a)/(b-a)*(H-B-T);
+    if(a!==0)note="The vertical axis starts at "+num(a)+", not at 0.";
+    tk.forEach(v=>g+='<line class="gr" x1="'+L+'" x2="'+(W-R)+'" y1="'+py(v)+'" y2="'+py(v)+'"/><text x="'+(L-8)+'" y="'+(py(v)+4)+'" text-anchor="end">'+short(v)+"</text>");
+    const dec=n>20&&X.every(x=>/^\d{4}$/.test(x)),st=[1,2,5,10,20,25,50].find(k=>n/k<=9)||100;X.forEach((x,i)=>{if(dec?+x%st===0:i%st===0)g+='<text x="'+px(i)+'" y="'+(H-8)+'" text-anchor="middle">'+e(x)+"</text>"});
+    S.forEach((s,k)=>{let d="",up=1;s.y.forEach((v,i)=>{if(v===null)up=1;else{d+=(up?"M":"L")+px(i).toFixed(1)+" "+py(v).toFixed(1);up=0}});g+='<path class="ln s'+k+'" d="'+d+'"/>';
+      let last=n-1;while(last>0&&s.y[last]===null)last--;s.y.forEach((v,i)=>{if(v!==null&&(n<=12||i===last))g+='<circle class="dot s'+k+'" cx="'+px(i)+'" cy="'+py(v)+'" r="4"/>'});
+      if(S.length===1&&s.y[last]!==null)g+='<text class="val" x="'+(px(last)+9)+'" y="'+(py(s.y[last])+4)+'">'+num(s.y[last])+"</text>"});
+    X.forEach((x,i)=>{const w=(W-L-R)/(n-1);g+='<g class="hit" data-tip="'+tip(i)+'"><rect x="'+(px(i)-w/2)+'" y="'+T+'" width="'+w+'" height="'+(H-B-T)+'" fill="transparent"/><line class="cross" x1="'+px(i)+'" x2="'+px(i)+'" y1="'+T+'" y2="'+(H-B)+'"/></g>'})}
+  const leg=S.length>1?'<div class="leg">'+S.map((s,k)=>'<span><i class="s'+k+'"></i>'+e(s.name)+"</span>").join("")+"</div>":"";
+  const rows=X.map((x,i)=>"<tr><td>"+e(x)+"</td>"+S.map(s=>"<td>"+num(s.y[i])+"</td>").join("")+"</tr>").join("");
+  return'<figure class="chart"><figcaption>'+e(c.title||"")+"</figcaption>"+leg+'<div class="cw"><svg viewBox="0 0 '+W+" "+H+'" role="img" aria-label="'+e((c.kind==="bar"?"Bar graph: ":"Line graph: ")+(c.title||"")+". The figures are in the table below.")+'">'+g+"</svg></div>"+(note?'<p class="small">'+note+"</p>":"")+
+    '<details><summary>Show the figures</summary><div class="tw"><table><thead><tr><th>'+e(c.xname||"")+"</th>"+S.map(s=>"<th>"+e(s.name)+"</th>").join("")+"</tr></thead><tbody>"+rows+"</tbody></table></div></details></figure>"}
 function sseParser(on){let buf="";return{push(t){buf+=t;let m;while(m=buf.match(/\r?\n\r?\n/)){const b=buf.slice(0,m.index);buf=buf.slice(m.index+m[0].length);emit(b)}},end(){if(buf.trim())emit(buf);buf=""}};
   function emit(b){const d=b.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).replace(/^ /,"")).join("\n");if(!d)return;let e;try{e=JSON.parse(d)}catch(_){return}if(e&&typeof e==="object")on(e)}}
 function lineDiff(a,b){const A=a===""?[]:a.split("\n"),B=b===""?[]:b.split("\n");
@@ -173,6 +207,9 @@ function lineDiff(a,b){const A=a===""?[]:a.split("\n"),B=b===""?[]:b.split("\n")
   const o=[];let i=0,j=0;while(i<n||j<m){if(i<n&&j<m&&A[i]===B[j]){o.push(["same",A[i]]);i++;j++}else if(i<n&&(j>=m||D[i+1][j]>=D[i][j+1]))o.push(["del",A[i++]]);else o.push(["add",B[j++]])}return o}
 /*PURE-END*/
 const $=id=>document.getElementById(id);
+{const t=document.createElement("div");t.id="tip";document.body.append(t);
+  document.addEventListener("pointermove",e=>{const m=e.target.closest&&e.target.closest(".hit");t.style.display=m?"block":"none";if(m){t.textContent=m.dataset.tip;t.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.max(4,e.clientY-t.offsetHeight-12)+"px"}});
+  document.addEventListener("scroll",()=>t.style.display="none",true)}
 function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){const v=props[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null).map(x=>x instanceof Node?x:String(x)));return e}
 const HD={"Content-Type":"application/json","X-App":"1"};
 async function api(url,method,body){const o={method:method||"GET"};if(o.method!=="GET"){o.headers=HD;if(body!==undefined)o.body=JSON.stringify(body)}

@@ -133,6 +133,7 @@ class Reading:
     def __init__(self, t, q, loose=False):
         self.t, self.filters, self.dims, self.ignored = t, {}, [], []
         self.high, self.low, self.sum, self.mean = q["high"], q["low"], q["sum"], q["mean"]
+        self.n = q["n"]
         text, left = " ".join(q["words"]), []
         # Values first, longest first: "Uttar Pradesh", "Public Sector Bank", "Onion".
         options = sorted(((n, i) for i in t.text for n in t.values[i] if n and n not in PLAIN
