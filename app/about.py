@@ -16,7 +16,7 @@ SKILL = re.compile(r"^(so |and |but |ok |please )*((can|could|will) you|are you 
                    r"what (will|would|does) it take (for you )?to|is it possible (for you )?to|how (can|do) (you|i get you to))\s+(also |actually |even )?"
                    r"(run|execute|running|executing)( and (run|execute))?( (a|any|some|the|my|your|python|shell|bash))*\s+"
                    r"(scripts?|commands?|code|programs?)( (for|by) (me|you|us|yourself))?( (here|on (my|this|the) (computer|machine|mac|laptop|system)))?\W*$", re.I)
-LISTING = re.compile(r"^(so |and |ok |please )*((what|which) (all )?(data|datasets?|tables?|information|topics?)( sets?)? (do you have|are (there|loaded|available|present)|is (there|loaded|available|present)|"
+LISTING = re.compile(r"^(so |and |ok |please )*((what|which) (all )?(the )?(kinds? of |types? of )?(data|datasets?|tables?|information|topics?)( sets?)?( all)? (do you have|you have|you have got|have you|are (there|loaded|available|present)|is (there|loaded|available|present)|"
                      r"have you got|can you (use|access|answer from))|(what|which questions) can (i|we) ask( you)?|(list|show)( me)?( all)?( the| your)? (available |loaded )?(datasets|tables|data ?sets))"
                      r"( (here|in this app|about|from))?\W*$", re.I)
 PRESENT = re.compile(r"\b(is|are|do|does|have|has|got|any|available|present|exists?|there|contain|include)\b", re.I)
@@ -63,6 +63,7 @@ def short(t):
 
 
 def listing():
+    from . import library  # it reads this module too
     ts = quick.tables()
     if not ts:
         return "No datasets are loaded yet. Add one in the Datasets tab.", []
@@ -71,6 +72,9 @@ def listing():
         d, span = t.d, t.span()
         rows = f"{d['rows']:,} rows" if d["rows"] >= d["total"] else f"{d['rows']:,} of {d['total']:,} rows"
         lines.append(f"- {short(t)} ({rows}" + (f", {span})" if span and not quick.years(short(t)) else ")"))
+    if public() and library.count():
+        return (f"This site has {len(ts) + library.count():,} datasets from data.gov.in. Search their titles in **Datasets**, or name your subject here. "
+                "The main ones:\n\n" + "\n".join(lines) + "\n\nAsk for a ranking, a total, a comparison, a trend or a graph from any of them."), []
     return (f"{len(ts)} datasets from data.gov.in are loaded:\n\n" + "\n".join(lines) + "\n\nAsk for a ranking, a total, a comparison, a trend or a "
             "graph from any of them."), []
 

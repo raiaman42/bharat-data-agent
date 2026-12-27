@@ -20,7 +20,7 @@ import urllib.request
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import analyse, config, library, plot, quick, store
+from . import analyse, config, library, plot, quick, store, whole
 
 try:  # both are optional here
     from . import about
@@ -44,6 +44,8 @@ SORRY = ("I can't answer that from the data here. This site reads its answers st
          "data, so it needs a question that matches one of them. Open **Datasets** to see what there is, or try:\n\n")
 NEAR = "I can't answer that exactly. These datasets come closest:\n\n"
 OTHERS = "\n\nOther datasets that come close:\n\n"
+WHY = re.compile(r"\W*why\b", re.I)
+NO_REASON = "The data gives figures, not reasons, so I can't say why. These datasets have figures on the subject:\n\n"
 NEAR_TIP = ("\n\nTo see one, type `Show the data:` and its title. To look through all of data.gov.in, open **Datasets**.")
 NO_CAUSE = "\n\nThese figures show what happened. They do not say why."
 
@@ -126,7 +128,7 @@ def from_main(text, messages, mine):
         hit = plot.answer(text, messages)
     finally:
         quick.scope.reset(token)
-    return hit or (about and about.answer(text, messages)) or standalone(text)
+    return hit or (about and about.answer(text, messages)) or standalone(text) or whole.answer(text)
 
 
 def answer(text, earlier=(), mine=()):
@@ -146,6 +148,8 @@ def answer(text, earlier=(), mine=()):
             body, ds = some
             others = [x for x in near if x != ds[0]["title"]]
             return body + (OTHERS + "\n".join(f"- {x}" for x in others) + NEAR_TIP if others else ""), sources(ds), False
+        if near and WHY.match(text):
+            return NO_REASON + "\n".join(f"- {x}" for x in near) + NEAR_TIP, [], True
         if near:
             return NEAR + "\n".join(f"- {x}" for x in near) + NEAR_TIP, [], False
     if not hit:

@@ -77,7 +77,7 @@ def record(question, reasons, answer="", seconds=0, source="mac"):
     """Store one failed question. Never raises: a full disk must not break an answer."""
     try:
         reasons = [reasons] if isinstance(reasons, str) else list(reasons)
-        if not reasons or not question.strip() or os.environ.get("BHARAT_RECORD") == "0":
+        if not reasons or not any(c.isalnum() for c in question) or os.environ.get("BHARAT_RECORD") == "0":
             return False
         now = time.time()
         q = clean(question.strip(), 500)
