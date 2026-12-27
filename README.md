@@ -96,6 +96,14 @@ Try:
 
 For "why" and "explain" questions, the closest figures appear at once. The model then writes up to two sentences about them, and a sentence with a figure that is not in the data is left out.
 
+Times on an Intel MacBook Air (2-core i3, 8 GB of memory), one run each. "Before" is the same question answered by the model and its tools:
+
+| Question | Before | Now |
+|---|---|---|
+| How did the MGNREGA wage grow from 2014-15 to 2018-19? | 6 min 47 s | 0.2 s |
+| What share of jail inmates are in Uttar Pradesh? | 4 min 36 s, and wrong | 0.1 s, and right |
+| Why does Uttar Pradesh have so many jail inmates? | 7 min 36 s | Figures in 0.1 s, explanation done in 35 s |
+
 **Commands.** Type `/` to see them: `/compact` shortens a long chat, `/init` describes your workspace in `MEMORY.md`, `/undo` takes back the last turn's file edits, and `/top <topic>` ranks something. Add your own in `config/commands/*.md`.
 
 **Add a dataset.** Register for free on data.gov.in and copy your API key from My Account. Paste it in the Datasets tab, then add a resource ID such as `9ef84268-d588-465a-a308-a864a43d0070`. The tab loads up to 1,000 rows; use `--ingest` with `--max-rows` for more. The key is kept in `config/secrets.json`, which git ignores.
@@ -164,7 +172,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Instant answers are narrow.** They work in English, on one table at a time, and depend on matching words. The included tests cover 25 questions with known answers and 26 that must go to the model. They were written along with the feature, so they are not an independent accuracy score. An instant answer can still read a question differently from how you meant it, so check the column and source it names.
 - **Analytical answers have limits.** They too need every word to fit a table. Links compare the order of the states (rank correlation) and do not show that one thing causes another. The data cannot say why something happened. Their tests were also written along with the feature.
 - **The model can be wrong.** A 4B model makes mistakes. In early tests it named the wrong state in rankings and invented wage figures. The checks fixed the cases we tested, but only a handful of questions have been tried with the real model, so there is no accuracy score yet. They can't catch a real figure used for the wrong thing. Compare important figures with the source.
-- **Other open-ended questions are slow without a graphics chip.** These go to the model and its tools. On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower: on an Intel MacBook Air (2-core i3, 8 GB of memory), the model took 4 min 2 s and 8 min 47 s for the same ranking question, and 11 min 48 s while another chat was running. There the model also needs about 3 minutes to warm up after each start; instant answers work meanwhile. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
+- **Other open-ended questions are slow without a graphics chip.** These go to the model and its tools. On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower: on an Intel MacBook Air (2-core i3, 8 GB of memory), the model took 4 min 2 s and 8 min 47 s for the same ranking question, and 11 min 48 s while another chat was running. There the model also needs 3 to 3.5 minutes to warm up after each start; instant answers work meanwhile. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
 - **Little data so far.** It has 13 datasets with 1,608 rows, fetched on 27 December 2026. Most cover years between 2014 and 2022, and the temperature series ends in 2012. Air quality has 300 of 3,892 rows. Mandi prices are one day's snapshot. Nothing updates by itself. An answer such as "the hottest year" holds only for the years its table covers. Instant answers state those years or that date, or the date of the last update when the dataset gives no period.
 - **English only, in practice.** The search model is trained mainly on English, so expect weaker results in Hindi and other Indian languages. They have not been tested.
 - **Some features are lightly tested.** Search, SQL, citations, parallel sub-agents, approvals and saving a file were tried with the real model. Undo, plan mode, `/compact`, hooks and MCP have only been tested with scripted replies. Adding a dataset from the interface and the 14B model have not been tested.
