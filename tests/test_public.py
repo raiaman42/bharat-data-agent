@@ -81,6 +81,17 @@ class Public(unittest.TestCase):
         self.assertEqual(src, [])
         self.assertEqual(self.missed[0][0][0], "who is the prime minister of india")
 
+    def test_the_site_keeps_itself_awake_by_day(self):
+        hour = lambda h, m=0: ((h - 5.5) * 60 + m) * 60 + 86400 * 20_000  # a time of day in India
+        self.assertEqual([public.by_day(hour(h, m)) for h, m in ((5, 1), (12, 0), (24, 59), (25, 1), (4, 59))], [True, True, True, False, False])
+        for day, called in ((True, True), (False, False)):
+            seen = threading.Event()
+            with mock.patch.object(public, "PING", 0.02), mock.patch.object(public, "by_day", lambda now, d=day: d), \
+                    mock.patch.dict(public.GET, {"/healthz": lambda h, q: (seen.set(), h.reply({}))}):
+                stop = public.stay_awake(self.url)
+                self.assertEqual(seen.wait(2 if called else 0.3), called)
+                stop.set()
+
     def test_local_routes_do_not_exist(self):
         for path in ("/api/sessions", "/api/files", "/api/file?path=../config/secrets.json", "/api/memory", "/api/misses",
                      "/data/rag.db", "/../config/settings.json", "/app/public.py"):

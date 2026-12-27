@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import urllib.parse
+import urllib.request
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -345,6 +346,32 @@ class Server(ThreadingHTTPServer):
     request_queue_size = 128
 
 
+AWAKE = 20 * 3600      # from 5 AM to 1 AM in India: about 620 of the 750 free hours a month, after which Render stops the site
+DAY_STARTS = 23.5 * 3600  # 5 AM in India, in UTC
+PING = 600
+
+
+def by_day(now):
+    return (now - DAY_STARTS) % 86400 < AWAKE
+
+
+def stay_awake(url, stop=None):
+    """Render's free plan stops a site that has had no request for 15 minutes, and the next visitor then waits about a
+    minute or sees an error. One request to its own address every 10 minutes prevents that."""
+    stop = stop or threading.Event()
+
+    def loop():
+        while not stop.wait(PING):
+            if by_day(time.time()):
+                try:
+                    with urllib.request.urlopen(url + "/healthz", timeout=30) as r:
+                        r.read()
+                except (OSError, ValueError) as e:
+                    print(f"Request to the site's own address failed: {type(e).__name__}", flush=True)
+    threading.Thread(target=loop, daemon=True).start()
+    return stop
+
+
 def main():
     os.environ["BHARAT_PUBLIC"] = "1"
     port = int(os.environ.get("PORT", "8080"))
@@ -355,7 +382,10 @@ def main():
         kept = misses.keep_copies()
         print("Failed questions are copied to the private repository" if kept else "Failed questions stay on this server only", flush=True)
     print(f"Public site on port {port}, {len(fixed)} datasets and {library.count()} in the library", flush=True)
-    Server(("0.0.0.0", port), Handler).serve_forever()
+    server = Server(("0.0.0.0", port), Handler)
+    if os.environ.get("RENDER_EXTERNAL_URL"):  # set by Render
+        stay_awake(os.environ["RENDER_EXTERNAL_URL"])
+    server.serve_forever()
 
 
 if __name__ == "__main__":

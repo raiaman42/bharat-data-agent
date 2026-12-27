@@ -155,7 +155,7 @@ To fill the library, add your data.gov.in key as the repository secret `DATA_GOV
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/raiaman42/bharat-data-agent)
 
-`render.yaml` sets it up on Render's free plan. The build runs the tests, so a commit that fails them doesn't replace the live site. A free site sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it.
+`render.yaml` sets it up on Render's free plan. The build runs the tests, so a commit that fails them doesn't replace the live site. A free site sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it. To prevent that, the site sends itself a request every 10 minutes from 5 AM to 1 AM in India, and `.github/workflows/wake.yml` wakes it in the morning. It may sleep at night, because Render gives 750 free hours a month and stops the site when they are used up.
 
 The free disk is wiped on each restart. To keep the questions the site could not answer, create a private GitHub repository, set `BHARAT_QUESTIONS_REPO` to its `owner/name` and `BHARAT_QUESTIONS_TOKEN` to a GitHub token with *Contents: read and write* on that repository only. The site refuses to copy them to a public one.
 

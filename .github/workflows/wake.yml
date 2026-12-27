@@ -1,0 +1,16 @@
+# The public site sleeps from about 1 AM to 5 AM in India, to stay within Render's free hours. This wakes it for the day;
+# the site then keeps itself awake (stay_awake in app/public.py). The later times are there because GitHub can skip one.
+name: Wake the site
+on:
+  schedule:
+    - cron: "37 23 * * *"
+    - cron: "7 0 * * *"
+    - cron: "7 1 * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: curl --fail --silent --show-error --max-time 60 --retry 5 --retry-delay 10 --retry-all-errors https://bharat-data-agent.onrender.com/healthz
