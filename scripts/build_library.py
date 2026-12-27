@@ -8,6 +8,7 @@ downloads the rest, most useful first. It can be stopped and run again: what is 
 """
 import argparse
 import collections
+import gzip
 import json
 import os
 import re
@@ -23,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import library, store  # noqa: E402
 
+CHOSEN = Path(__file__).with_name("library_datasets.json.gz")  # what pick() chose, because reading the catalogue takes long
 API = "https://api.data.gov.in/"
 PAGE, ROWS = 400, 300  # a table with more rows is not a national summary
 CATALOGUE = [{"filters[org]": "Rajya Sabha"}] + [{"filters[title]": w} for w in (
@@ -173,13 +175,23 @@ def main():
     p.add_argument("--work", type=Path, required=True, help="folder that keeps what was downloaded")
     p.add_argument("--minutes", type=float, default=60, help="stop downloading after this long")
     p.add_argument("--most", type=int, default=20_000, help="at most this many datasets")
+    p.add_argument("--refresh", action="store_true", help="read the catalogue again instead of using the stored choice")
     p.add_argument("--to", type=Path, default=library.path())
     a = p.parse_args()
     key = os.environ.get("DATA_GOV_IN_API_KEY", "").strip()
     if not key:
         sys.exit("Set DATA_GOV_IN_API_KEY to your data.gov.in key. On GitHub, add it as a repository secret with that name.")
     a.work.mkdir(parents=True, exist_ok=True)
-    chosen = pick(catalogue(a.work))[:a.most]
+    start = time.time()
+    try:
+        ok = "records" in get("resource/" + next(iter(store.datasets()))["id"], **{"api-key": key, "limit": 100})
+    except Limited:
+        ok = "limit reached"
+    print(f"One request with the key: {ok}, {time.time() - start:.1f} seconds", flush=True)
+    if a.refresh or not CHOSEN.exists():
+        with gzip.GzipFile(CHOSEN, "wb", mtime=0) as f:
+            f.write(json.dumps([[r["id"], r["title"]] for r in pick(catalogue(a.work))], ensure_ascii=False).encode())
+    chosen = [{"id": i, "title": t} for i, t in json.loads(gzip.decompress(CHOSEN.read_bytes()))][:a.most]
     print(f"{len(chosen):,} datasets chosen", flush=True)
     download(chosen, a.work, key, a.minutes)
     n = library.build(tables(chosen, a.work, {d["id"] for d in store.datasets()}), a.to)
