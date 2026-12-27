@@ -5,7 +5,7 @@ import threading
 import time
 import uuid
 
-from . import config, llm, mcp, quick, store, tools
+from . import analyse, config, llm, mcp, quick, store, tools
 
 MAIN = """You are Bharat Data Agent, running fully on the user's computer. You answer questions about Indian \
 government open data from data.gov.in and do file and command work in the workspace folder.
@@ -358,19 +358,56 @@ def prompt(text, delegate=True):
 
 def instant(run, text):
     """Answer from the tables in milliseconds when the question is one the app fully understands."""
+    explain = False
     try:
         hit = quick.answer(text)
+        hit = (hit[0], [hit[1]]) if hit else analyse.answer(text)
+        if not hit:
+            hit = analyse.brief(text)
+            explain = bool(hit)
     except Exception as e:  # never let the shortcut break a chat
         print(f"  Instant answer failed, using the model: {e!r}")
         return None
     if not hit:
         return None
-    body, d = hit
-    n = run.cite(d["title"], d["url"], f"Read directly from table {d['table_name']}")
-    out = (body.replace("[1]", f"[{n}]") + "\n\n*Instant answer, read from the table without the model. "
-           "To ask the model instead, start with /model.*")
-    run.emit("token", agent="main", text=out)
-    return out
+    body, ds = hit
+    for i, d in enumerate(ds, 1):
+        n = run.cite(d["title"], d["url"], f"Read directly from table {d['table_name']}")
+        body = body.replace(f"[{i}]", f"[#{n}]")
+    body = body.replace("[#", "[")
+    if not explain:
+        out = body + ("\n\n*Instant answer, read from the table without the model. "
+                      "To ask the model instead, start with /model.*")
+        run.emit("token", agent="main", text=out)
+        return out
+    head = "**Closest figures in the data**\n\n" + body + "\n\n**What they say**\n\n"
+    run.emit("token", agent="main", text=head)
+    return head + short_explanation(run, text, body)
+
+
+EXPLAIN = """You explain Indian government data to a careful reader. Answer the question in at most 2 short sentences, \
+using only the figures given. They do not show causes: if the question asks why, say that this data cannot tell, and \
+name what it does show. If the figures are about something else than the question, say so first. Do not calculate new \
+numbers, do not repeat the table, and cite [1]. Answer in the user's language."""
+
+
+def short_explanation(run, question, body):
+    """One small model call: a few lines in, a few sentences out, with no tools."""
+    # The lines above and below the table carry the main figures; the table itself would double the reading time.
+    facts = re.sub(r"\n{2,}", "\n", re.sub(r"^\|.*\|$|\*\*", "", body, flags=re.M))
+    facts = re.sub(r"Middle value \(median\)[^:]*: [\d.,]+\d\. ?", "", facts)[:1000]  # small models call it the average
+    m = llm.chat([{"role": "system", "content": EXPLAIN},
+                  {"role": "user", "content": f"Figures:\n{facts}\n\nQuestion: {question}"}],
+                 None, lambda t: run.emit("token", agent="main", text=t), run.stop, max_tokens=100)
+    text = m["content"].strip()
+    if text and text[-1] not in ".!?])*।":  # cut off by the length limit: keep the whole sentences
+        text = re.match(r"(?s)(.*[.!?।](?=\s))?", text)[0] or text
+    text = fix_citations(text, body)
+    kept = [x for x in re.split(r"(?<=[.!?।])\s+(?!\[)", text) if not unsupported(x, body + question)]
+    if len(" ".join(kept)) < len(text) - 5:  # a figure that is not in the data: leave the sentence out
+        kept.append("(Part of the explanation was left out because it used a figure that is not in the data.)")
+    return " ".join(kept) + ("\n\n*The figures were read from the table; the model wrote only the explanation. "
+                             "For a longer analysis, start with /model.*")
 
 
 def warm():
@@ -408,6 +445,7 @@ def turn(session, text, mode, send):
         session.checkpoints = {}
         answer = instant(run, text) or ""
         if answer:
+            run.emit("final", agent="main", text=answer)
             session.history += [{"role": "user", "content": text}, {"role": "assistant", "content": answer}]
             return
         if size(session.history) > config.CTX * 0.45:

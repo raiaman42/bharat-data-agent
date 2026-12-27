@@ -12,7 +12,7 @@ from . import store
 STOP = set("""a an the of in on at to for by from with and or is was were are be been has had have did do does what which who
 where whose how many much show me tell give list find get please number no nos count figure data value amount there this
 that it its their during as about state ut wise each every all per name india indian i want know can you could would
-according dataset table overall across compare vs versus then so only ever recorded registered reported
+according saw see seen dataset table overall across compare vs versus then so only ever recorded registered reported
 india's s col rs sl sr id total""".split())
 # These change what is being asked in ways this file does not handle.
 REFUSE = set("""under not without except excluding exclude more less than over above below between increase increased decrease
@@ -29,7 +29,7 @@ SAME = {"prisoner": "inmate", "prison": "jail", "toilet": "ihhl", "latrine": "ih
         "construct": "constructed", "women": "female", "woman": "female", "men": "male", "man": "male", "avg": "average",
         "mean": "average", "min": "minimum", "max": "maximum", "cost": "price", "spending": "expenditure", "spent": "expenditure",
         "enterprise": "msme", "yearly": "annual", "pay": "wage", "salary": "wage", "theft": "theft", "nrega": "mgnrega"}
-ALIAS = [(r"\bUP\b", "Uttar Pradesh"), (r"\bMP\b", "Madhya Pradesh"), (r"\bTN\b", "Tamil Nadu"),
+ALIAS = [(r"(?i)\b((jails?|prisons?) )?over-?crowd(ed|ing)( (of|in) (jails?|prisons?))?\b", "jail occupancy rate"), (r"\bUP\b", "Uttar Pradesh"), (r"\bMP\b", "Madhya Pradesh"), (r"\bTN\b", "Tamil Nadu"),
          (r"\bWB\b", "West Bengal"), (r"\bOrissa\b", "Odisha"), (r"(?i)\bhousehold (toilets?|latrines?)\b", "toilets"),
          (r"(?i)\bIHHLs?\b", "toilets"), (r"(?i)\bMahatma Gandhi National Rural Employment Guarantee Act\b", "MGNREGA")]
 NOT_SUMMED = {"rate", "%", "price", "average", "minimum", "maximum", "temperature", "wage"}
@@ -123,14 +123,15 @@ def fmt(v):
         return "not reported"
     if isinstance(v, float):
         v = round(v, 2)
+        v = int(v) if v.is_integer() else v
     return f"{v:,}" if isinstance(v, (int, float)) else str(v).replace("|", "/")
 
 
 class Reading:
     """One table's understanding of the question. Raises LookupError when a word does not fit."""
 
-    def __init__(self, t, q):
-        self.t, self.filters, self.dims = t, {}, []
+    def __init__(self, t, q, loose=False):
+        self.t, self.filters, self.dims, self.ignored = t, {}, [], []
         self.high, self.low, self.sum, self.mean = q["high"], q["low"], q["sum"], q["mean"]
         text, left = " ".join(q["words"]), []
         # Values first, longest first: "Uttar Pradesh", "Public Sector Bank", "Onion".
@@ -170,7 +171,9 @@ class Reading:
                     self.filters[i] = set(hits)
                     break
             else:
-                raise LookupError(f"{w} is not in {t.name}")
+                if not loose:
+                    raise LookupError(f"{w} is not in {t.name}")
+                self.ignored.append(w)
         topic = any(not t.words[i] & PLACES for i in self.filters)  # onion, PM2.5, a scheme
         if not asked - GENERIC and not topic:
             raise LookupError("no subject")
@@ -181,7 +184,7 @@ class Reading:
         self.topic = topic
         self.asked = asked
         self.pick_year(q["years"])
-        self.pick_measures(asked & labels)
+        self.pick_measures(asked & labels, loose)
         if any(w == "state" for w in q["words"]) and (self.high or self.low) and "state" not in str(self.filters).lower():
             for i in t.text:
                 if t.words[i] == {"category"} and "state" in t.values[i] and i not in self.filters:
@@ -207,7 +210,7 @@ class Reading:
         elif ys != t.title_years:
             raise LookupError("year is not certain")
 
-    def pick_measures(self, asked):
+    def pick_measures(self, asked, loose=False):
         t = self.t
         if not self.cols:
             raise LookupError("no figures")
@@ -223,13 +226,15 @@ class Reading:
                     if 0 <= j + d < len(self.order)}
             if w not in t.title or not near & asked & got:
                 raise LookupError("asks for several different figures")
-        if len(t.measures) > 1 and not asked and not self.topic and not any("annual" in t.words[i] for i in self.cols) \
+        if not loose and len(t.measures) > 1 and not asked and not self.topic and not any("annual" in t.words[i] for i in self.cols) \
                 and any(t.words[i] - STOP for i in self.cols):
             raise LookupError("no column was named")
 
     def one_measure(self):
         """A ranking needs a single column. When only the year differs, take the latest and say so."""
         t = self.t
+        if len(self.cols) > 1 and len(self.years) > 1:
+            raise LookupError("asks about several years")
         if len(self.cols) > 1 and all(t.col_years[i] for i in self.cols) and \
                 len({frozenset(t.words[i]) for i in self.cols}) == 1:
             self.cols = [max(self.cols, key=lambda i: max(t.col_years[i]))]
@@ -374,14 +379,18 @@ def lookup(r):
     return f"{len(rows)} rows match{where(r)} [1]:\n\n{body}{more}"
 
 
-def parse(question):
-    if len(question) > 200 or question.lstrip().startswith("/"):
-        return None
+def plain(question):
     for a, b in ALIAS:
         question = re.sub(a, b, question)
-    question = re.sub(r"(?i)\bunder (?=\D)", "in ", question)
+    return re.sub(r"(?i)\bunder (?=\D)", "in ", question)
+
+
+def parse(question, refuse=REFUSE):
+    if len(question) > 200 or question.lstrip().startswith("/"):
+        return None
+    question = plain(question)
     raw = re.findall(r"[a-z]+", question.lower())
-    if set(raw) & REFUSE or question.count("?") > 1:
+    if set(raw) & refuse or question.count("?") > 1:
         return None
     n = re.search(r"\b(?:top|bottom|highest|lowest)\s+(\d{1,2})\b", question, re.I)
     if n:
@@ -430,6 +439,11 @@ def answer(question):
     if len(found) > 1 and found[0][0] == found[1][0]:
         return None  # two tables fit equally well
     _, body, r = found[0]
+    return finish(body, r), r.t.d
+
+
+def finish(body, r):
+    """Add what the reader must know about the data, and the source."""
     d = r.t.d
     notes = [r.note] if r.note else []
     span = r.t.span()
@@ -444,7 +458,7 @@ def answer(question):
         notes.append(f"Only {d['rows']:,} of this dataset's {d['total']:,} rows are loaded, so this may be incomplete.")
     if "current" in r.t.title:
         notes.append(f"The data was fetched on {d['fetched_at']}.")
-    return body + ("\n\n" + " ".join(notes) if notes else "") + f"\n\nSource: {d['title']} [1]", d
+    return body + ("\n\n" + " ".join(notes) if notes else "") + f"\n\nSource: {d['title']} [1]"
 
 
 EXAMPLES = ["Which state had the most jail inmates in 2017?", "What was the average MGNREGA wage in each year?",

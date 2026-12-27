@@ -45,16 +45,16 @@ def files():
 
 
 def search_data(run, a):
-    hits = store.search(a["query"], min(int(a.get("limit") or 6), 12))
+    hits = store.search(a["query"], min(int(a.get("limit") or 4), 12))
     if not hits:
         return "No matches in the local datasets."
     out = []
     for h in hits:
         n = run.cite(h["title"], h["url"], h["text"])
         body = h["text"].split(" | ", 1)[-1]
-        out.append(f"[{n}] {h['title']} (table {h['table_name']})\n{clip(body, 450)}")
+        out.append(f"[{n}] {h['title']} (table {h['table_name']})\n{clip(body, 320)}")
     ds = {d["table_name"]: d for d in store.datasets()}
-    for t in list(dict.fromkeys(h["table_name"] for h in hits))[:3]:
+    for t in list(dict.fromkeys(h["table_name"] for h in hits))[:2]:
         out.append(f"These are only a few of the {ds[t]['rows']} rows in {t}. For highest, lowest, totals, counts or "
                    f"comparisons use query_data. Columns: {clip(', '.join(c['name'] for c in ds[t]['columns']), 700)}")
     return "\n\n".join(out)
