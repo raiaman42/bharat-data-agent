@@ -32,6 +32,7 @@ ASKING = quick.STOP | quick.HIGH | quick.LOW | quick.SUM | quick.MEAN | (quick.R
 # Words in a title that do not narrow down what the figures are about.
 NEUTRAL = {quick.stem(w) for w in quick.STOP | quick.FREE | quick.SUM | set("""case detail year month date financial status statement level basis till upto
     during country various different major selected position reported registered recorded per end wise category type name annual yearly monthly
+    recognised recognized functional operational operationalized raw volume generation generated statistics info overall reply census wrt
     released latest provisional estimate estimated actual series based all india national government central new old lakh crore million thousand
     tonne unit rs inr usd percentage number quantity value level period respect along including regarding according""".split())}
 # A figure about one group must never stand in for everyone: "murders" is not "murders of women".
@@ -59,11 +60,33 @@ def make(rid, title, org, fields, records, total, updated="", fetched=""):
     cols, rows = [cols[i] for i in keep], [[r[i] for i in keep] for r in rows]
     if not cols or not rows:
         raise ValueError("That dataset has no rows.")
-    main, totals = store.split_totals(rows)
+    main, totals = split(cols, rows)
     title = clean_title(title)
     return {"id": rid, "title": title, "org": org, "url": page(title), "table_name": store.ident(title[:40]), "columns": cols, "rows": len(rows),
             "total": max(total, len(rows)), "totals": len(totals), "updated": updated, "fetched_at": fetched or time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime()),
             "data": (main, totals)}
+
+
+# In a column of states these are sums over other rows. Elsewhere "India" can be one country among others.
+SUMS = re.compile(r"(sub|grand|group)?[ -]*(total|sum)\b.*|.*\btotal|(all|pan)?[ -]*india\W*\d?(\W*total)?|(all|total) (states?|uts?)\b.*", re.I)
+
+
+def split(cols, rows):
+    """(rows, sums over them)"""
+    main, totals = store.split_totals(rows)
+    where = [i for i, c in enumerate(cols) if set(quick.words(c["label"])) & {"state", "uts"}]
+    more = [r for r in main if any(isinstance(r[i], str) and SUMS.fullmatch(r[i].strip()) for i in where)]
+    nameless = [r for r in main if where and all(r[i] is None for i in where)]
+    if len(nameless) == 1 and nameless[0] not in more:  # one row without a name is the sum; many are merged cells
+        more += nameless
+    return ([r for r in main if r not in more], totals + more) if len(more) < len(main) else (main, totals)
+
+
+def again(d):
+    """A stored dataset with its sums split off by today's rules."""
+    main, totals = (tuple(map(tuple, x)) for x in d["data"])
+    main, more = split(d["columns"], list(main))
+    return {**d, "rows": len(main) + len(totals) + len(more), "totals": len(totals) + len(more), "data": (main, [*totals, *more])}
 
 
 def page(title):
@@ -179,11 +202,12 @@ def candidates(text, limit=8):
         name, year = info[n]
         years = quick.years(name)
         covered = not ys or any(int(y[:4]) <= max(ys) for y in years) and year >= max(ys) - 1
-        return -anywhere[n], not covered, len(unasked(name, ws)), -year
+        old = 0 if ys else max(0, time.gmtime().tm_year - year) / 4 if year else 3  # a newer table is worth an extra word in its title
+        return -anywhere[n], not covered, len(unasked(name, ws)) + old, -year
 
     def fits(n):
         extra = unasked(info[n][0], ws)
-        return not extra & GROUPS and len(extra) <= max(1, len(set(quick.words(info[n][0])) & set(ws)))
+        return not extra & (GROUPS | HARM) and len(extra) <= max(1, len(set(quick.words(info[n][0])) & set(ws)))
     full = sorted((n for n in full if n in info), key=order)
     return [n for n in full if fits(n)][:limit], [info[n][0] for n in sorted(info, key=order)][:5], \
         [n for n in full if not unasked(info[n][0], ws) & GROUPS][:limit]
@@ -207,9 +231,22 @@ def exact(text, messages, tables):
         quick.scope.reset(token)
 
 
+FEW = 25
+
+
+def states(t):
+    """How many states and union territories a table lists."""
+    return max((len({r[i] for r in t.rows if r[i]}) for i in about.has(t, "state")), default=0)
+
+
 def strays(t, body, ws):
     """Whether an answer used a column about something narrower than the question: "Sentence Commuted to Life Imprisonment"
     is not the number of death sentences."""
+    outside = set(quick.words(re.sub(r"\([^)]*\)", " ", t.d["title"])))  # "One Stop Centre (OSC)": the short form is no other subject
+    for i in t.measures:
+        own = {w for w in t.words[i] - quick.FREE - quick.STOP - NEUTRAL if w.isalpha()}
+        if quick.label_of(t, i) in body and own and not own & set(ws) and own & (outside & unasked(t.d["title"], ws)):
+            return True  # "schools" is not the number of teachers in them
     if len(t.measures) < 2:
         return False
     known = set(ws) | t.title | quick.FREE | quick.STOP | NEUTRAL
@@ -222,14 +259,21 @@ def answer(text, messages=()):
     ws, _ = asked(text)
     kinds = {about.PLACES[w] for w in re.findall(r"[a-z]+", text.lower()) if w in about.PLACES}
     full = [n for n in full if all(about.has(table(n), k) for k in kinds)]
+    ranked = "state" in kinds and set(re.findall(r"[a-z]+", text.lower())) & (quick.HIGH | quick.LOW)
+    if ranked:  # a table of a few states can't say much about the highest of all
+        full.sort(key=lambda n: states(table(n)) < FEW)
     for i, n in enumerate(full):
         hit = exact(text, list(messages) or [{"role": "user", "content": text}], [table(n)])
         if hit and not strays(table(n), hit[0], ws):
             others = [table(m).d["title"] for m in full[i + 1:i + 4]]
             more = "\n\nOther datasets on this subject:\n\n" + "\n".join(f"- {t}" for t in others) if others else ""
             title = hit[1][0]["title"]
-            lead = f"The closest dataset is **{title}**.\n\n" if unasked(title, ws) else ""
-            return lead + hit[0] + more, hit[1]
+            extra = [w for w in dict.fromkeys(re.findall(r"[a-z]+", re.sub(r"\([^)]*\)", " ", title).lower()))
+                     if quick.stem(w) in unasked(title, ws) and len(w) > 2]
+            lead = f"No dataset matches exactly. The closest dataset is **{title}**. Check that it fits, because its title also says: {', '.join(extra)}.\n\n" if extra else ""
+            some = states(table(n)) if ranked else FEW
+            few = f"\n\nThis dataset lists only {some} states and union territories." if some < FEW else ""
+            return lead + hit[0] + few + more, hit[1]
     return None
 
 

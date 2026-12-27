@@ -149,7 +149,7 @@ Hooks and MCP servers run in the workspace folder, so use full paths for scripts
 - Chats stay in each visitor's browser. The server doesn't store them, and visitors can't see each other's.
 - Each visitor can ask 30 questions a minute.
 - Visitors can search all of data.gov.in in the **Datasets** tab and load a dataset with their own free key. The browser keeps the key and sends it only to data.gov.in. It passes the rows, up to 1,000, to the site, which holds them in memory for that visitor only.
-- If `data/library.db` exists, the site also answers from it. It holds thousands of small tables that cover the whole country. The 13 main datasets are tried first.
+- If `data/library.db` exists, the site also answers from it. It holds 19,803 small tables that cover the whole country, downloaded on 27 December 2026. The 13 main datasets are tried first.
 
 To fill the library, add your data.gov.in key as the repository secret `DATA_GOV_IN_API_KEY` and run the **Download datasets** workflow under *Actions*. It puts the file on the branch `library-data`, ready to be checked and merged. On your own computer, use `scripts/build_library.py`.
 

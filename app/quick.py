@@ -306,6 +306,8 @@ def rank(r, n):
         raise LookupError("table has subtotals inside")
     if any(t.words[i] & {"district", "city", "market"} for i in dims):  # Aurangabad is in Bihar and in Maharashtra
         dims = [i for i in t.text if "state" in t.words[i] and i not in dims and i not in r.filters] + dims
+    if any(all(x[i] is None for i in dims) for x in rows):
+        raise LookupError("a row has no name")
     groups = defaultdict(list)
     for x in rows:
         groups[tuple(x[i] for i in dims)].append(x)
@@ -334,7 +336,7 @@ def rank(r, n):
 
 
 def national_row(t):
-    for want in (r"total \(all[- ]india\)", r"all[- ]india", r"grand total", r"total"):
+    for want in (r"total \(all[- ]india\)", r"all[- ]india", r"grand total", r"total", r"india"):
         for x in t.totals:
             if any(isinstance(v, str) and re.fullmatch(want, v.strip(), re.I) for v in x):
                 return x

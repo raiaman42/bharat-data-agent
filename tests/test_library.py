@@ -111,6 +111,32 @@ class Library(unittest.TestCase):
     def test_no_table_for_who(self):
         self.assertEqual(public.answer("who has the kite licences in Goa")[1:], ([], False))
 
+    def test_sums_are_not_states(self):
+        rid = "00000009-0000-4000-8000-000000000000"
+        rows = [{"s": s, "v": v} for s, v in (("Bihar", 4), ("Goa", 5), ("Total State(s)", 9), ("Puducherry", 1), ("Total UT(s)", 1), ("India", 10))]
+        d = library.make(rid, "State-wise Number of Kites", "", [["s", "State/UT"], ["v", "Kites"]], rows, 6)
+        self.assertEqual([r[0] for r in d["data"][0]], ["Bihar", "Goa", "Puducherry"])
+        self.assertEqual((d["rows"], d["totals"]), (6, 3))
+        self.assertEqual(library.again(json.loads(json.dumps(d)))["totals"], 3)
+        d = library.make(rid, "Country-wise Number of Kites", "", [["s", "Nation"], ["v", "Kites"]], [{"s": "India", "v": 1}, {"s": "Nepal", "v": 2}], 2)
+        self.assertEqual(len(d["data"][0]), 2)
+
+    def test_a_close_title_says_what_it_adds(self):
+        with mock.patch.object(library, "unasked", lambda name, ws: {"honey"}):
+            self.assertIn("title also says: honey", public.answer("Which state has the highest honey production?")[0])
+
+    def test_a_row_without_a_name_is_never_the_highest(self):
+        rid = "00000010-0000-4000-8000-000000000000"
+        rows = [{"s": s, "v": v} for s, v in (("Bihar", 4), ("Goa", 5), (None, 9))]
+        d = library.make(rid, "State-wise Number of Kites", "", [["s", "State/UT"], ["v", "Kites"]], rows, 3)
+        self.assertEqual(([r[0] for r in d["data"][0]], d["totals"]), (["Bihar", "Goa"], 1))
+        d = library.make(rid, "State-wise Number of Kites", "", [["s", "State/UT"], ["v", "Kites"]], [*rows, {"s": None, "v": 3}], 4)
+        self.assertIsNone(library.exact("Which state has the most kites?", [{"role": "user", "content": ""}], [quick.Table(d)]))
+
+    def test_a_short_list_of_states_is_said(self):
+        self.assertIn("lists only 4 states", public.answer("Which state has the highest honey production?")[0])
+        self.assertNotIn("lists only", public.answer("honey production in Goa")[0])
+
     def test_a_year_column_holds_years(self):
         t = quick.Table(SETS[4])
         self.assertEqual((t.year, len(t.measures)), (None, 2))
