@@ -13,6 +13,7 @@ It is a retrieval (RAG) app with an agent on top. The agent can search the datas
 - [Strengths](#strengths)
 - [Limitations](#limitations)
 - [Scope for improvement](#scope-for-improvement)
+- [Failed questions by day](#failed-questions-by-day)
 - [Data and licences](#data-and-licences)
 
 ## Launch the app
@@ -232,6 +233,16 @@ Most useful first:
 8. **Join datasets.** Match state and district names across tables, so questions can combine them.
 9. **Automatic tests.** Run the test suite, now run on macOS and Linux for every change, on Windows too, and verify the downloads of llama.cpp and the optional models.
 10. **An installer.** Package it so people can start it without Python or a terminal.
+
+## Failed questions by day
+
+Questions the app could not answer well, and what became of them. The [question loop](loop/README.md) turns them into fixes. This page is public, so it shows counts only: the questions themselves stay with the owner. Days are in India time, and a question counts once, on the day it first failed. One question can have several kinds of failure.
+
+<!-- failed questions: start -->
+| Day | New failed questions | Fixed | Not fixed yet | Skipped | Kinds of failure |
+|---|---|---|---|---|---|
+| 27 Dec 2026 | 7 | 7 | 0 | 0 | refused 6, wrong answer 1 |
+<!-- failed questions: end -->
 
 ## Data and licences
 
