@@ -175,7 +175,7 @@ function renderMd(src,cites){
 /* A graph: {kind:"line"|"bar",title,x:[labels],xname,y:axis name,series:[{name,y:[numbers]}],mark:[labels]}. Returns "" when it is not valid. */
 const num=v=>v===null?"no figure":v.toLocaleString("en-US",{maximumFractionDigits:2});
 const short=v=>{const a=Math.abs(v);return a>=1e9?+(v/1e9).toFixed(2)+"B":a>=1e6?+(v/1e6).toFixed(2)+"M":a>=1e4?+(v/1e3).toFixed(1)+"K":String(+v.toFixed(6)).replace(/^(-?\d)(\d{3})$/,"$1,$2")};
-function ticks(lo,hi,n){const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(k=>k*p>=raw*.999)*p,o=[];for(let k=Math.floor(lo/s+1e-9);k*s<hi+s*.999;k++)o.push(+(k*s).toPrecision(12));return o}
+function ticks(lo,hi,n){const raw=(hi-lo)/n||1,p=10**Math.floor(Math.log10(raw)),s=[1,2,2.5,5,10].find(k=>k*p>=raw*.999)*p,o=[];for(let k=Math.floor(lo/s+1e-9);k*s<hi+s*.999;k++)o.push(+(k*s).toPrecision(12));if(o.length<2)o.push(+(o[0]+s).toPrecision(12));return o}
 function chart(src){let c;try{c=JSON.parse(src)}catch(_){return""}
   const S=c&&c.series,X=c&&c.x;if(!Array.isArray(S)||!Array.isArray(X)||!S.length||S.length>4||X.length<2||X.length>400)return"";
   if(!S.every(s=>s&&Array.isArray(s.y)&&s.y.length===X.length&&s.y.every(v=>v===null||Number.isFinite(v))))return"";
