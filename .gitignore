@@ -22,3 +22,6 @@ nohup.out
 .vscode/
 .venv/
 venv/
+
+# Python packages
+*.whl
