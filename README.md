@@ -23,7 +23,7 @@ It is a retrieval (RAG) app with an agent on top. The agent can search the datas
 | Python | 3.9 or newer. Nothing to `pip install` |
 | Memory | 8 GB is a tight fit for the default model. 16 GB is comfortable |
 | Disk | About 4 GB free |
-| System | Developed on Linux x64. On an Intel Mac (macOS 15) the app starts and the automated tests pass. The launcher supports Windows and Apple silicon Macs too, but the app has not been tested on them |
+| System | Developed on Linux x64. It has also answered a test question correctly on an Intel Mac (macOS 15). The launcher supports Windows and Apple silicon Macs too, but the app has not been tested on them |
 | Internet | For the first start, for adding datasets, and for web pages you let the agent open |
 
 ### Start it
@@ -59,7 +59,7 @@ To stop the app, press `Ctrl+C` in the terminal.
 |---|---|
 | `BHARAT_PORT` | Use another port. The app also uses the next two |
 | `BHARAT_WORKSPACE` | The folder the agent may read and change. The default is `workspace/` |
-| `BHARAT_CTX` | Context size in tokens. The default is 16384, or 12288 on computers with less than about 10 GB of memory |
+| `BHARAT_CTX` | Context size in tokens. The default is 16384, or 8192 on macOS and Linux computers with less than about 10 GB of memory |
 | `DATA_GOV_IN_API_KEY` | Your data.gov.in key, instead of saving it in the app |
 | `LLAMA_SERVER` | Path to your own `llama-server` |
 
@@ -144,7 +144,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 ## Limitations
 
 - **It can be wrong.** A 4B model makes mistakes. In early tests it named the wrong state in rankings and invented wage figures. The checks fixed the cases we tested, but only a handful of questions have been tried with the real model, so there is no accuracy score yet. They can't catch a real figure used for the wrong thing. Compare important figures with the source.
-- **It is slow without a graphics chip.** On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
+- **It is slow without a graphics chip.** On a 4-core server without one, answers took 1 to 4 minutes, and work with sub-agents took the longest. A small laptop is slower: on an Intel MacBook Air (2-core i3, 8 GB of memory), one ranking question took 8 min 47 s with a 16,384-token context, and was right. The app now uses a smaller context on such computers to save memory. On Intel Macs the app uses only the processor, because their graphics chips can garble the text.
 - **Little data so far.** It has 13 datasets with 1,608 rows, fetched on 27 December 2026. Most cover years between 2014 and 2022, and the temperature series ends in 2012. Air quality has 300 of 3,892 rows. Mandi prices are one day's snapshot. Nothing updates by itself.
 - **English only, in practice.** The search model is trained mainly on English, so expect weaker results in Hindi and other Indian languages. They have not been tested.
 - **Some features are lightly tested.** Search, SQL, citations, parallel sub-agents, approvals and saving a file were tried with the real model. Undo, plan mode, `/compact`, hooks and MCP have only been tested with scripted replies. Adding a dataset from the interface and the 14B model have not been tested.

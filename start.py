@@ -148,14 +148,21 @@ def launch(exe, args, port, label):
     raise SystemExit(f"The {label} model took too long to load.")
 
 
+def memory():
+    """Bytes of RAM, or 0 when unknown."""
+    try:
+        if platform.system() == "Darwin":  # some Python builds for macOS lack SC_PHYS_PAGES
+            return int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"]))
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
+    except (AttributeError, OSError, ValueError, subprocess.SubprocessError):
+        return 0
+
+
 def tune():
     """Settings for this computer. BHARAT_CTX wins over the memory check."""
-    try:
-        ram = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES")
-    except (AttributeError, OSError, ValueError):  # Windows
-        ram = 0
+    ram = memory()
     if 0 < ram < 10e9 and "BHARAT_CTX" not in os.environ:
-        config.CTX = 12288
+        config.CTX = 8192  # saves about 1.2 GB with the 4B model
     # The graphics chips in Intel Macs are slower than the processor here and can give garbled text.
     return ["--device", "none"] if platform.system() == "Darwin" and platform.machine() == "x86_64" else []
 
