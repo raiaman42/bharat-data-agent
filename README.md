@@ -8,6 +8,7 @@ It is a retrieval (RAG) app with an agent on top. The agent can search the datas
 
 - [Launch the app](#launch-the-app)
 - [Use it](#use-it)
+- [Put it online](#put-it-online)
 - [How it works](#how-it-works)
 - [Strengths](#strengths)
 - [Limitations](#limitations)
@@ -133,6 +134,19 @@ Added datasets are stored in `data/rag.db`, which is part of this repository, so
 
 Hooks and MCP servers run in the workspace folder, so use full paths for scripts kept elsewhere. Git tracks `config/settings.json`, so don't put passwords or tokens in it.
 
+## Put it online
+
+`python -m app.public` runs a website for anyone, on the port in `PORT` (8080 by default). It is a separate, smaller server, not the local app with a wider address:
+
+- It answers data questions and draws graphs from the tables. It has no model, so it says so when a question doesn't fit a table.
+- It never loads the agent or its tools, so visitors can't reach files, commands, settings or the model.
+- Chats stay in each visitor's browser. The server doesn't store them, and visitors can't see each other's.
+- Each visitor can ask 30 questions a minute.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/raiaman42/bharat-data-agent)
+
+`render.yaml` sets it up on Render's free plan. The build runs the tests, so a commit that fails them doesn't replace the live site. A free site sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it.
+
 ## How it works
 
 ```
@@ -192,7 +206,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Some features are lightly tested.** Search, SQL, citations, parallel sub-agents, approvals and saving a file were tried with the real model. Undo, plan mode, `/compact`, hooks and MCP have only been tested with scripted replies. Adding a dataset from the interface and the 14B model have not been tested.
 - **Approved commands have your full rights.** `bash` is not sandboxed and is not limited to the workspace. Read each command before you allow it. A web page can contain text that tries to mislead the model, so take extra care after it opens one.
 - **llama.cpp is not checksum-verified.** It comes from its official GitHub release over HTTPS, but unlike the models, the file is not checked.
-- **One user, one computer.** It has no login and must not be exposed to a network.
+- **One user, one computer.** `start.py` has no login and must not be exposed to a network. For visitors, use the separate [public website](#put-it-online).
 - **Not all of Claude Code.** It has no editor or GitHub integration, plugins, image input or background tasks.
 
 ## Scope for improvement

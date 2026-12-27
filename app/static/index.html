@@ -44,6 +44,8 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #stage{padding:9px 16px;background:var(--goldbg);color:var(--gold);font-size:14px}
 #scroll{flex:1;overflow:auto;padding:24px 20px}
 .thread{max-width:780px;margin:0 auto}
+/* The public website: no files, commands, memory or model. */
+.public :is(#t-files,#t-memory,#dsForm,#keyForm,#mode,#undo,#todos,#agents,#todos+h2,.ph+h2){display:none}
 .empty{padding-top:7vh}.empty h2{font-size:27px;line-height:1.25;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}.empty p{max-width:58ch;color:var(--mute);margin:0 0 20px}
 .ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.ex button{background:var(--card);text-align:left;padding:12px 14px;overflow-wrap:anywhere}
 .user{background:var(--tint);border-radius:12px 12px 3px 12px;padding:10px 15px;margin:22px 0 16px auto;max-width:85%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -207,12 +209,21 @@ function lineDiff(a,b){const A=a===""?[]:a.split("\n"),B=b===""?[]:b.split("\n")
   const o=[];let i=0,j=0;while(i<n||j<m){if(i<n&&j<m&&A[i]===B[j]){o.push(["same",A[i]]);i++;j++}else if(i<n&&(j>=m||D[i+1][j]>=D[i][j+1]))o.push(["del",A[i++]]);else o.push(["add",B[j++]])}return o}
 /*PURE-END*/
 const $=id=>document.getElementById(id);
+const PUB=document.body.classList.contains("public");
+if(PUB)$("panelBtn").textContent="Sources";
 {const t=document.createElement("div");t.id="tip";document.body.append(t);
   document.addEventListener("pointermove",e=>{const m=e.target.closest&&e.target.closest(".hit");t.style.display=m?"block":"none";if(m){t.textContent=m.dataset.tip;t.style.left=Math.max(4,Math.min(e.clientX+14,innerWidth-t.offsetWidth-8))+"px";t.style.top=Math.max(4,e.clientY-t.offsetHeight-12)+"px"}});
   document.addEventListener("scroll",()=>t.style.display="none",true)}
 function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){const v=props[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null).map(x=>x instanceof Node?x:String(x)));return e}
 const HD={"Content-Type":"application/json","X-App":"1"};
-async function api(url,method,body){const o={method:method||"GET"};if(o.method!=="GET"){o.headers=HD;if(body!==undefined)o.body=JSON.stringify(body)}
+/* On the public website the server keeps no chats. They stay in this browser, newest first. */
+const own={key:"bharat-chats",all(){try{const l=JSON.parse(localStorage.getItem(this.key));return Array.isArray(l)?l:[]}catch(_){return[]}},
+  put(l){l=l.slice(0,30);while(l.length)try{return localStorage.setItem(this.key,JSON.stringify(l))}catch(_){l.pop()}try{localStorage.removeItem(this.key)}catch(_){}},
+  get(id){return this.all().find(c=>c.id===id)},
+  add(id,title,...ms){const l=this.all(),c=l.find(c=>c.id===id)||{id,title,messages:[]};c.messages=[...c.messages,...ms].slice(-60);this.put([c,...l.filter(x=>x!==c)])},
+  api(id,method){if(method==="DELETE"){this.put(this.all().filter(c=>c.id!==id));return{ok:true}}if(!id)return this.all();const c=this.get(id);if(!c)throw Error("That chat is no longer in this browser.");return c}};
+async function api(url,method,body){if(PUB&&url.startsWith("/api/sessions"))return own.api(url.split("/")[3],method);
+  const o={method:method||"GET"};if(o.method!=="GET"){o.headers=HD;if(body!==undefined)o.body=JSON.stringify(body)}
   const r=await fetch(url,o);let j=null;try{j=await r.json()}catch(_){}
   if(!r.ok||(j&&j.error))throw Error(j&&j.error?String(j.error):"The server returned status "+r.status);return j}
 let tt;function toast(m){$("toast").textContent=m;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("toast").hidden=true,5000)}
@@ -291,7 +302,7 @@ function setView(v,title){view=v;$("scroll").replaceChildren(v);$("title").textC
 function newChat(){openReq++;sid=null;shown=null;const v=h("div",{class:"thread"});setView(v);drawEmpty();drawPanel();sideOpen(false);markSession();sync();$("input").focus()}
 function drawEmpty(){if(!view||(view.childElementCount&&!view.querySelector(".empty")))return;
   const ds=(status&&status.datasets)||[],ex=(status&&status.examples)||[];
-  view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},"Answers come from the data.gov.in datasets loaded on this computer, with sources. Rankings, totals and look-ups are instant; open-ended questions go to the model and take longer. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
+  view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},PUB?"Answers are read straight from data.gov.in tables, with sources. Ask for rankings, totals, comparisons, trends or a graph. Your chats stay in this browser. Questions the site can\u2019t answer are recorded without your name or address, so please leave out personal details.":"Answers come from the data.gov.in datasets loaded on this computer, with sources. Rankings, totals and look-ups are instant; open-ended questions go to the model and take longer. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
     ex.length?h("div",{class:"ex"},ex.map(t=>h("button",{onclick:()=>send(t)},t))):ready&&!ds.length?h("button",{class:"pri",onclick:()=>{sideOpen(true);tab("data")}},"Add a dataset"):null))}
 async function openSession(id){const req=++openReq;sideOpen(false);if(run&&run.sid===id){sid=id;shown=run.turn;setView(run.view,run.title);drawPanel();markSession();sync();return}
   try{const s=await api("/api/sessions/"+encodeURIComponent(id));if(req!==openReq)return;const v=h("div",{class:"thread"});let last=null;
@@ -302,27 +313,29 @@ async function loadSessions(){const l=await api("/api/sessions");
   $("p-chats").replaceChildren(...(l.length?l.map(s=>{const del=h("button",{"aria-label":"Delete chat "+(s.title||"")},"Delete");armed(del,"Confirm",()=>tried((async()=>{if(run&&run.sid===s.id)throw Error("Stop this chat before deleting it.");await api("/api/sessions/"+encodeURIComponent(s.id),"DELETE");if(sid===s.id)newChat();await loadSessions()})()));
     return h("div",{class:"row","data-id":s.id},h("button",{title:s.title,onclick:()=>openSession(s.id)},s.title||"Untitled chat"),del)}):[h("div",{class:"small"},"Your chats will be listed here.")]));markSession()}
 function sync(){$("send").disabled=!ready||!!run||!$("input").value.trim();$("send").hidden=!!run;$("stop").hidden=!run;$("undo").disabled=!!run||!sid}
-async function send(text){text=text.trim();if(!text)return;if(!ready)return toast("The model is still loading.");if(run)return toast("Wait for the current reply, or stop it.");
+async function send(text){text=text.trim();if(!text)return;if(!ready)return toast(PUB?"The site is still starting.":"The model is still loading.");if(run)return toast("Wait for the current reply, or stop it.");
   const local=text.match(/^\/(clear|undo|help)$/);if(local){setInput("");return client(local[1])}
   setInput("");view.querySelector(".empty")?.remove();const turn=new Turn(true);view.append(h("div",{class:"user"},text),turn.el);shown=turn;drawPanel();bottom();
-  const r=run={sid,turn,view,title:sid?$("title").textContent:text.slice(0,60),ctl:new AbortController(),stopped:false};if(!sid)$("title").textContent=r.title;sync();let done=false;
-  const on=e=>{if(e.type==="session"){const mine=view===r.view;r.sid=e.id;if(e.title)r.title=e.title;if(mine){sid=e.id;$("title").textContent=r.title}tried(loadSessions())}else if(e.type==="done")done=true;else try{turn.on(e)}catch(x){console.error(x)}};
-  try{const res=await fetch("/api/chat",{method:"POST",headers:HD,body:JSON.stringify({session_id:sid,message:text,mode:$("mode").value}),signal:r.ctl.signal});
+  const r=run={sid,turn,view,title:sid?$("title").textContent:text.slice(0,60),ctl:new AbortController(),stopped:false};if(!sid)$("title").textContent=r.title;sync();let done=false,said="";
+  const past=PUB&&r.sid?(own.get(r.sid)||{messages:[]}).messages.slice(-6):[];while(past.length&&JSON.stringify(past).length>60000)past.shift();
+  const on=e=>{if(e.type==="session"){const mine=view===r.view;r.sid=e.id;if(e.title)r.title=e.title;if(mine){sid=e.id;$("title").textContent=r.title}tried(loadSessions())}else if(e.type==="done")done=true;else try{if(e.type==="token")said+=str(e.text);turn.on(e)}catch(x){console.error(x)}};
+  try{const res=await fetch("/api/chat",{method:"POST",headers:HD,body:JSON.stringify(PUB?{message:text,messages:past}:{session_id:sid,message:text,mode:$("mode").value}),signal:r.ctl.signal});
     if(!res.ok){let j;try{j=await res.json()}catch(_){}throw Error(j&&j.error||"The server returned status "+res.status)}
     const rd=res.body.getReader(),dec=new TextDecoder(),p=sseParser(on);for(;;){const{value,done:d}=await rd.read();if(d)break;p.push(dec.decode(value,{stream:true}));if(done)break}
     if(!done){p.push(dec.decode());p.end();if(!done&&!r.stopped)turn.on({type:"error",message:"The connection closed before the reply finished."})}else rd.cancel().catch(()=>{})
   }catch(e){if(!r.stopped)turn.on({type:"error",message:e.message})}
+  if(PUB&&done){const mine=view===r.view;r.sid=r.sid||Date.now().toString(36)+Math.random().toString(36).slice(2,8);if(mine)sid=r.sid;own.add(r.sid,r.title,{role:"user",content:text},{role:"assistant",content:said,sources:turn.sources})}
   if(r.stopped)turn.on({type:"notice",text:"Stopped."});clearTimeout(r.kill);turn.finish();run=null;sync();
   tried(loadSessions());refresh();if(!$("p-files").hidden)tried(loadFiles());if(!$("p-memory").hidden&&document.activeElement!==$("mem"))tried(loadMemory())}
 function stop(){const r=run;if(!r||r.stopped)return;r.stopped=true;$("stop").disabled=true;const kill=()=>r.ctl.abort();
-  if(r.sid){api("/api/stop","POST",{session_id:r.sid}).catch(kill);r.kill=setTimeout(kill,6000)}else kill();setTimeout(()=>$("stop").disabled=false,1000)}
+  if(r.sid&&!PUB){api("/api/stop","POST",{session_id:r.sid}).catch(kill);r.kill=setTimeout(kill,6000)}else kill();setTimeout(()=>$("stop").disabled=false,1000)}
 async function undo(){if(run)return toast("Stop the current reply first.");if(!sid)return toast("There is nothing to undo in a new chat.");
   try{const r=await api("/api/undo","POST",{session_id:sid}),l=r.restored||[];toast(l.length?"Restored "+l.join(", "):"No file changes to undo.");if(!$("p-files").hidden)await loadFiles()}catch(e){toast(e.message)}}
 function client(n){if(n==="clear")newChat();else if(n==="undo")undo();else{dialog("Commands and keys",h("div",{},commands().map(c=>h("p",{},h("code",{},"/"+c.name)," "+c.description)),h("p",{class:"small"},"Enter sends. Shift+Enter adds a line. Esc stops the reply.")))}}
 function dialog(t,b){$("dlgT").textContent=t;$("dlgB").replaceChildren(b);if(!$("dlg").open)$("dlg").showModal()}
 
 /* ---- composer ---- */
-const LOCAL=[{name:"clear",description:"Start a new chat"},{name:"undo",description:"Undo file changes from the last turn"},{name:"help",description:"Show commands and keys"}];
+const LOCAL=[{name:"clear",description:"Start a new chat"},...(PUB?[]:[{name:"undo",description:"Undo file changes from the last turn"}]),{name:"help",description:"Show commands and keys"}];
 function commands(){return[...((status&&status.commands)||[]).map(c=>({name:str(c.name).replace(/^\//,""),description:str(c.description)})).filter(c=>!LOCAL.some(l=>l.name===c.name)),...LOCAL]}
 let items=[],sel=0;
 function setInput(v){$("input").value=v;grow();drawMenu();sync()}
@@ -341,13 +354,13 @@ $("send").onclick=()=>send($("input").value);$("stop").onclick=stop;armed($("und
 $("menuBtn").onclick=()=>sideOpen(true);$("scrim").onclick=()=>sideOpen(false);$("panelBtn").onclick=()=>panelOpen($("panel").classList.contains("shut"));$("panelX").onclick=()=>panelOpen(false);$("dlgX").onclick=()=>$("dlg").close();
 
 /* ---- sidebar ---- */
-const TABS=["chats","data","files","memory"];
+const TABS=PUB?["chats","data"]:["chats","data","files","memory"];
 function tab(n){for(const t of TABS){const on=t===n;$("t-"+t).setAttribute("aria-selected",on);$("t-"+t).tabIndex=on?0:-1;$("p-"+t).hidden=!on}if(n==="files")tried(loadFiles());if(n==="memory")tried(loadMemory())}
-TABS.forEach((t,i)=>{$("t-"+t).onclick=()=>tab(t);$("t-"+t).onkeydown=e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?3:0;if(d){const n=TABS[(i+d)%4];tab(n);$("t-"+n).focus()}}});
+TABS.forEach((t,i)=>{$("t-"+t).onclick=()=>tab(t);$("t-"+t).onkeydown=e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?TABS.length-1:0;if(d){const n=TABS[(i+d)%TABS.length];tab(n);$("t-"+n).focus()}}});
 function drawDatasets(){const l=status.datasets||[];$("keyMsg").textContent=status.has_key?"A key is saved. Enter another to replace it.":"No key saved.";
   $("dsList").replaceChildren(...(l.length?l.map(d=>{const u=safeUrl(d.url),b=h("button",{"aria-label":"Remove "+d.title},"Remove");armed(b,"Confirm remove",()=>tried(api("/api/datasets/"+encodeURIComponent(d.id),"DELETE").then(refresh)));
     const when=d.fetched_at?new Date(typeof d.fetched_at==="number"&&d.fetched_at<1e12?d.fetched_at*1000:d.fetched_at):null;
-    return h("div",{class:"ds"},h("b",{},u?h("a",{href:u,target:"_blank",rel:"noopener noreferrer"},d.title):d.title),h("div",{class:"small"},d.org||""),h("div",{class:"small"},fmt(d.rows)+(d.total!=null?" of "+fmt(d.total):"")+" rows"+(when&&!isNaN(when)?", fetched "+when.toLocaleDateString("en-IN",{dateStyle:"medium"}):"")),b)}):[h("div",{class:"small"},"No datasets loaded.")]))}
+    return h("div",{class:"ds"},h("b",{},u?h("a",{href:u,target:"_blank",rel:"noopener noreferrer"},d.title):d.title),h("div",{class:"small"},d.org||""),h("div",{class:"small"},fmt(d.rows)+(d.total!=null?" of "+fmt(d.total):"")+" rows"+(when&&!isNaN(when)?", fetched "+when.toLocaleDateString("en-IN",{dateStyle:"medium"}):"")),PUB?null:b)}):[h("div",{class:"small"},"No datasets loaded.")]))}
 async function loadFiles(){const l=await api("/api/files");$("fileList").replaceChildren(...(l.length?l.map(f=>h("div",{class:"row"},h("button",{title:f.path,onclick:()=>tried(api("/api/file?path="+encodeURIComponent(f.path)).then(r=>dialog(r.path,h("pre",{},str(r.content)))))},f.path),h("span",{class:"small"},size(f.size)))):[h("div",{class:"small"},"The workspace is empty.")]))}
 async function loadMemory(){$("mem").value=(await api("/api/memory")).content||""}
 $("memSave").onclick=()=>tried(api("/api/memory","POST",{content:$("mem").value}).then(()=>toast("Memory saved.")));
@@ -358,7 +371,7 @@ async function refresh(){try{status=await api("/api/status")}catch(_){return}dra
 async function poll(){let wait=true;try{status=await api("/api/status");$("stage").textContent=status.ready?"":(status.stage||"Starting");
     $("model").textContent=[status.chat_model,status.embed_model].filter(Boolean).join(" with ");$("ws").textContent=status.workspace?"Workspace: "+status.workspace:"";
     drawDatasets();if(status.ready){ready=true;wait=false;$("stage").hidden=true;tried(loadSessions())}drawEmpty();sync()
-  }catch(e){$("stage").textContent="Cannot reach the local server. Trying again."}
+  }catch(e){$("stage").textContent=PUB?"Cannot reach the site. Trying again.":"Cannot reach the local server. Trying again."}
   if(wait)setTimeout(poll,2000)}
 if(innerWidth<=1050)panelOpen(false);newChat();poll();
 </script>

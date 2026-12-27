@@ -1,0 +1,17 @@
+# The public website on Render: https://render.com/docs/blueprint-spec
+# It runs app/public.py, which has no model, files, commands or stored chats.
+services:
+  - type: web
+    name: bharat-data-agent
+    runtime: python
+    plan: free
+    region: singapore # nearest to India
+    buildCommand: python -m unittest discover -s tests
+    startCommand: python -m app.public
+    healthCheckPath: /healthz
+    autoDeployTrigger: commit # the build runs the tests, so a failing commit never replaces the live site
+    envVars:
+      - key: BHARAT_PUBLIC
+        value: "1"
+      - key: BHARAT_OWNER_TOKEN # lets the owner read the questions the site could not answer
+        generateValue: true
