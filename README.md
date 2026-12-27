@@ -140,7 +140,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Private.** The models run on your computer, so your questions and files are not sent to an AI service. After the first start it works offline. Only web pages, commands and MCP servers that you allow can go online.
 - **Free to run.** There are no model API fees.
 - **Simple to install.** One command, and only the Python standard library.
-- **Instant answers to common questions.** Rankings, totals, look-ups and comparisons that fit one table took under a second on our test server, and no model is involved that could invent a figure.
+- **Instant answers to common questions.** Rankings, totals, look-ups and comparisons that fit one table take well under a second: five test questions took 0.21 to 0.23 seconds each on a 2-core Intel MacBook Air with 8 GB of memory, and all five were right. It works while the model is still warming up, and no model is involved that could invent a figure.
 - **Answers from the whole table.** Rankings and totals come from SQL, not from the few rows a search returns.
 - **Checks on the model.** Figures that appear in no tool result are sent back to the model once, and marked if they remain. Published "Total" rows are kept out of rankings.
 - **Sources.** Answers cite datasets, and the panel links to the dataset's page on data.gov.in where one was found (7 of the 13 datasets; the others link to the home page).
