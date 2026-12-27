@@ -120,7 +120,7 @@ Hover over the graph to see each value, or open *Show the figures* for the table
 
 **What is covered.** `what data do you have`, `is there district-wise data on toilets` and `can you run scripts` are answered at once. If you ask which city or state leads and the data has no cities or states, the app says so.
 
-**Failed questions.** When the app can't answer, is slow, or you press **Not helpful**, it saves the question in `data/misses.db` on your computer so that it can be fixed. Emails, long numbers and keys are removed first. The app itself sends this file nowhere. Set `BHARAT_RECORD=0` to turn it off. [How questions become fixes](loop/README.md).
+**Failed questions.** When the app can't answer, is slow, or you press **Not helpful**, it saves the question in `data/misses.db` on your computer so that it can be fixed. Emails, long numbers and keys are removed first. The app itself sends this file nowhere. Set `BHARAT_RECORD=0` to turn it off. The **Failed** tab in the app lists these questions by day. [How questions become fixes](loop/README.md).
 
 **Updates.** `python3 update.py` tests the newest version on your computer and installs it only if the tests pass. `python3 update.py --undo` goes back. It is for folders that are not a git clone. With `"auto_update": true` in `config/settings.json`, the running app does this by itself, which is off by default.
 

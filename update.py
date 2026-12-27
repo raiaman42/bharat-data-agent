@@ -171,11 +171,15 @@ def automatic():
     s, sha = state(), newest()
     if sha in (s.get("sha"), s.get("skip"), s.get("failed")):
         return False
+    before = files(ROOT)
     try:
         install(sha)
     except RuntimeError as e:
         save(failed=sha, message=str(e))
         raise
+    if not any(before.get(f) != h for f, h in state()["files"].items() if f.startswith("app/") or f in ("start.py", "update.py")):
+        save(message="")
+        return False  # only texts or tests changed, such as the daily summary, so nothing needs a restart
     save(trial=1, message="")
     return True
 

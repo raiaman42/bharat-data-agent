@@ -78,6 +78,14 @@ class T(unittest.TestCase):
         self.assertEqual(self.read("app/a.py"), "old")
         self.assertFalse(update.check_start())
 
+    def test_a_new_summary_does_not_restart_the_app(self):
+        real = update.install
+        for sha, files, restart in (("1" * 40, NEW, True), ("2" * 40, {**NEW, "README.md": "summary"}, False)):
+            with mock.patch.object(update, "newest", return_value=sha), \
+                    mock.patch.object(update, "install", lambda s, f=files: real(s, pack(f), tests=lambda d: None)):
+                self.assertEqual(update.automatic(), restart)
+        self.assertEqual(self.read("README.md"), "summary")
+
     def test_a_version_that_starts_is_kept(self):
         update.save(trial=1)
         update.check_start()

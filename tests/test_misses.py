@@ -73,6 +73,16 @@ class T(unittest.TestCase):
         self.assertEqual(len(misses.export()), 1)
         self.assertNotIn("steps", json.dumps(misses.export()))
 
+    def test_the_owner_can_read_and_skip_in_the_browser(self):
+        from app.server import Handler
+        misses.record("Is there data on rivers?", "refused", "no")
+        row, = Handler.get_misses(None, None, {}, {})
+        self.assertEqual((row["question"], row["status"]), ("Is there data on rivers?", "open"))
+        Handler.post_misses(None, row["key"], {}, {"status": "skipped"})
+        self.assertEqual(Handler.get_misses(None, None, {}, {})[0]["status"], "skipped")
+        with self.assertRaises(ValueError):
+            Handler.post_misses(None, row["key"], {}, {"status": "fixed"})
+
     def test_collecting_from_the_public_site(self):
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer

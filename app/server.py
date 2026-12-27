@@ -140,6 +140,16 @@ class Handler(BaseHTTPRequestHandler):
     def post_feedback(self, arg, q, body):
         return {"ok": misses.record(str(body.get("question") or ""), "not helpful", str(body.get("answer") or ""))}
 
+    def get_misses(self, arg, q, body):
+        keys = ("key", "question", "answer", "reasons", "source", "count", "first", "last", "status", "note")
+        return [{k: r[k] for k in keys} for r in misses.export()]
+
+    def post_misses(self, arg, q, body):
+        status = body.get("status")
+        if status not in ("skipped", "open"):  # only a tested fix marks a question as fixed
+            raise ValueError("A question can be skipped or opened again.")
+        return {"ok": bool(misses.close(str(arg), status, "by the owner" if status == "skipped" else ""))}
+
     def post_stop(self, arg, q, body):
         r = agent.runs.get(body.get("session_id"))
         if r:
