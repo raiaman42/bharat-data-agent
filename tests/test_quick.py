@@ -55,6 +55,7 @@ temperature in 2050
 jail inmates in Pradesh
 average occupancy rate of jails
 toilets built in Bihar in 2019
+Budget allocation for child welfare in 2021-22
 states without jail inmates
 Save the jail inmates by state to a file
 Use two sub-agents to find jail inmates

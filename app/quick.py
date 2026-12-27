@@ -154,7 +154,8 @@ class Reading:
                 left.append(w)
         for w in left:  # part of a value: "paddy" in "Paddy(Common)", "Delhi" in "NCT of Delhi"
             for i in t.text:
-                hits = [v for n, vs in t.values[i].items() if w in n.split() for v in vs]
+                hits = [v for n, vs in t.values[i].items() for v in vs if w in n.split()
+                        and (len(n.split()) <= 2 or (len(n.split()) == 3 and n.split()[0] == w))]  # not one word of a long name
                 if hits and i not in self.filters:
                     if len(hits) > 1 and t.words[i] & {"state", "uts", "district", "city", "scheme"}:
                         raise LookupError(f"{w} is ambiguous")
