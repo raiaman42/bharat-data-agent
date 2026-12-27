@@ -108,6 +108,9 @@ class Library(unittest.TestCase):
             p.good()
         self.assertLess(p.gap, 2.3)
 
+    def test_no_table_for_who(self):
+        self.assertEqual(public.answer("who has the kite licences in Goa")[1:], ([], False))
+
     def test_a_year_column_holds_years(self):
         t = quick.Table(SETS[4])
         self.assertEqual((t.year, len(t.measures)), (None, 2))

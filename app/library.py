@@ -39,6 +39,8 @@ GROUPS = {quick.stem(w) for w in """women woman girl girls female male men boys 
     sc st scs sts obc caste castes tribe tribes tribal scheduled disabled disability disabilities pwd farmer farmers student students foreign foreigner
     foreigners transgender police custody prisoner prisoners railway railways bpl urban rural slum slums unregistered private public""".split()}
 
+HARM = {quick.stem(w) for w in "death deaths died killed injured attack attacks accident accidents".split()}  # "tigers" is not "deaths by tiger attack"
+
 
 def path():
     return config.DATA / "library.db"
@@ -236,11 +238,12 @@ def part(text, limit=15, width=7):
     or else its first rows. (markdown, [dataset]) or None."""
     ws, _ = asked(text)
     kinds = {about.PLACES[w] for w in re.findall(r"[a-z]+", text.lower()) if w in about.PLACES}
-    if re.search(r"(?i)\b(ratio|rate|percent|percentage|share|per capita)\b|%", text):  # counts are not what was asked
+    # A count is no answer to "what rate", and a table is none to "who is".
+    if re.search(r"(?i)\b(ratio|rate|percent|percentage|share|per capita)\b|%|^\W*(who|why|when|where)\b", text):
         return None
     for n in candidates(text)[2]:
         t = table(n)
-        if not t.measures or not all(about.has(t, k) for k in kinds):
+        if not t.measures or not all(about.has(t, k) for k in kinds) or unasked(t.d["title"], ws) & HARM:
             continue
         named = {i: {v for key, vs in t.values[i].items() if key and set(key.split()) <= set(ws) for v in vs} for i in t.text}
         named = {i: vs for i, vs in named.items() if vs}
