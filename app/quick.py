@@ -85,7 +85,7 @@ class Table:
         for i, label in enumerate(self.labels):
             vals = [r[i] for r in self.rows if r[i] is not None]
             w = words(label)
-            if "year" in w and self.year is None:
+            if "year" in w and self.year is None and (not vals or sum(bool(years(str(v))) for v in vals) >= 0.5 * len(vals)):
                 self.year = i
             elif re.search(r"\b(sl|s|sr)\b.*no\b|\bid$|_id$|latitude|longitude|date|update|^country$", label, re.I) \
                     and not re.search("pollutant_id", label):

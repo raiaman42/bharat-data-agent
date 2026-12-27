@@ -42,6 +42,7 @@ MAX_CONNECTIONS = 200
 SORRY = ("I can't answer that from the data here. This site reads its answers straight from its tables of Indian government "
          "data, so it needs a question that matches one of them. Open **Datasets** to see what there is, or try:\n\n")
 NEAR = "I can't answer that exactly. These datasets come closest:\n\n"
+OTHERS = "\n\nOther datasets that come close:\n\n"
 NEAR_TIP = ("\n\nTo see one, type `Show the data:` and its title. To look through all of data.gov.in, open **Datasets**.")
 NO_CAUSE = "\n\nThese figures show what happened. They do not say why."
 
@@ -139,13 +140,21 @@ def answer(text, earlier=(), mine=()):
             hit = library.answer(text, messages) or hit or closest(text)
     if not hit or hit[0].startswith(plot.sorry()):
         near = library.find(text)[1]
+        some = library.part(text)
+        if some:
+            body, ds = some
+            others = [x for x in near if x != ds[0]["title"]]
+            return body + (OTHERS + "\n".join(f"- {x}" for x in others) + NEAR_TIP if others else ""), sources(ds), False
         if near:
             return NEAR + "\n".join(f"- {x}" for x in near) + NEAR_TIP, [], False
     if not hit:
         return SORRY + "\n".join(f"- {q}" for q in starters()), [], False
     body, ds = hit
-    return body, [{"n": i, "title": d["title"], "url": d["url"], "snippet": f"Read directly from table {d['table_name']}"}
-                  for i, d in enumerate(ds, 1)], True
+    return body, sources(ds), True
+
+
+def sources(ds):
+    return [{"n": i, "title": d["title"], "url": d["url"], "snippet": f"Read directly from table {d['table_name']}"} for i, d in enumerate(ds, 1)]
 
 
 @functools.lru_cache(maxsize=1)

@@ -145,9 +145,14 @@ def asked(text):
 
 def find(text, limit=8):
     """(tables that contain every word, titles that come close), best first."""
+    return candidates(text, limit)[:2]
+
+
+def candidates(text, limit=8):
+    """find(), and the tables that contain every word but may have a narrower title."""
     ws, ys = asked(text)
     if not ws or not count():
-        return [], []
+        return [], [], []
     title, anywhere = defaultdict(float), defaultdict(int)
     with closing(_db()) as db:
         for w in ws:
@@ -177,7 +182,9 @@ def find(text, limit=8):
     def fits(n):
         extra = unasked(info[n][0], ws)
         return not extra & GROUPS and len(extra) <= max(1, len(set(quick.words(info[n][0])) & set(ws)))
-    return [n for n in sorted((n for n in full if n in info and fits(n)), key=order)][:limit], [info[n][0] for n in sorted(info, key=order)][:5]
+    full = sorted((n for n in full if n in info), key=order)
+    return [n for n in full if fits(n)][:limit], [info[n][0] for n in sorted(info, key=order)][:5], \
+        [n for n in full if not unasked(info[n][0], ws) & GROUPS][:limit]
 
 
 def unasked(name, ws):
@@ -198,20 +205,64 @@ def exact(text, messages, tables):
         quick.scope.reset(token)
 
 
+def strays(t, body, ws):
+    """Whether an answer used a column about something narrower than the question: "Sentence Commuted to Life Imprisonment"
+    is not the number of death sentences."""
+    if len(t.measures) < 2:
+        return False
+    known = set(ws) | t.title | quick.FREE | quick.STOP | NEUTRAL
+    return any(len({w for w in t.words[i] - known if w.isalpha()}) > 1 for i in t.measures if quick.label_of(t, i) in body)
+
+
 def answer(text, messages=()):
     """(markdown, [datasets]) from the best of the library's tables that fits, or None. Each table is tried by itself."""
-    full, _ = find(text)
+    full = find(text)[0]
     ws, _ = asked(text)
     kinds = {about.PLACES[w] for w in re.findall(r"[a-z]+", text.lower()) if w in about.PLACES}
     full = [n for n in full if all(about.has(table(n), k) for k in kinds)]
     for i, n in enumerate(full):
         hit = exact(text, list(messages) or [{"role": "user", "content": text}], [table(n)])
-        if hit:
+        if hit and not strays(table(n), hit[0], ws):
             others = [table(m).d["title"] for m in full[i + 1:i + 4]]
             more = "\n\nOther datasets on this subject:\n\n" + "\n".join(f"- {t}" for t in others) if others else ""
             title = hit[1][0]["title"]
             lead = f"The closest dataset is **{title}**.\n\n" if unasked(title, ws) else ""
             return lead + hit[0] + more, hit[1]
+    return None
+
+
+def part(text, limit=15, width=7):
+    """What the closest table holds on a question that it can't answer exactly: the rows of the place or item asked about,
+    or else its first rows. (markdown, [dataset]) or None."""
+    ws, _ = asked(text)
+    kinds = {about.PLACES[w] for w in re.findall(r"[a-z]+", text.lower()) if w in about.PLACES}
+    if re.search(r"(?i)\b(ratio|rate|percent|percentage|share|per capita)\b|%", text):  # counts are not what was asked
+        return None
+    for n in candidates(text)[2]:
+        t = table(n)
+        if not t.measures or not all(about.has(t, k) for k in kinds):
+            continue
+        named = {i: {v for key, vs in t.values[i].items() if key and set(key.split()) <= set(ws) for v in vs} for i in t.text}
+        named = {i: vs for i, vs in named.items() if vs}
+        rows = [r for r in t.rows if all(r[i] in vs for i, vs in named.items())]
+        inside = set(ws) - set(quick.words(t.d["title"]))
+        if not rows or inside and not named:  # a word that only a column or a cell explains
+            continue
+        lead = f"I can't answer that exactly. The closest dataset is **{t.d['title']}** [1]."
+        if named and len(rows) == 1:
+            whose = ", ".join(quick.name(rows[0][i]) for i in t.text)
+            cells = [[quick.label_of(t, i), rows[0][i]] for i in t.measures[:limit]]
+            left = len(t.measures) - len(cells)
+            return f"{lead} Its figures for {whose}:\n\n{quick.table_md(['Figure', whose], cells)}" + (f"\n\n{left} more columns not shown." if left else ""), [t.d]
+        cols = ([t.year] if t.year is not None else []) + t.text + t.measures
+        if not named and len(t.measures) == 1 and t.year is None:
+            rows = sorted(rows, key=lambda r: -r[t.measures[0]] if isinstance(r[t.measures[0]], (int, float)) else float("inf"))
+        body = quick.table_md([quick.label_of(t, i) for i in cols[:width]],
+                              [[r[i] if i in t.measures else quick.name(r[i]) for i in cols[:width]] for r in rows[:limit]])
+        left = [f"{len(rows) - limit} more rows"] if len(rows) > limit else []
+        left += [f"{len(cols) - width} more columns"] if len(cols) > width else []
+        what = "The rows that fit your question" if named else "It starts like this"
+        return f"{lead} {what}:\n\n{body}" + (f"\n\nNot shown: {' and '.join(left)}." if left else ""), [t.d]
     return None
 
 

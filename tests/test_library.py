@@ -28,6 +28,9 @@ SETS = [made(1, "State-wise Production of Honey during 2023-24 (in reply to Unst
         made(2, "State-wise Number of Burglaries of Women registered during 2022", "Burglaries of Women"),
         made(3, "Year-wise Production of Lac from 2020-21 to 2022-23", "Lac Production (Tonnes)", names=["2020-21", "2021-22", "2022-23"], key="Year"),
         made(4, "State-wise Number of Lighthouses as on 31.03.2024", "Lighthouses", total=90)]
+SETS += [library.make("00000005-0000-4000-8000-000000000000", "State-wise Details of Kite Licences during the year 2023", "Rajya Sabha",
+                      [["s", "State"], ["a", "Permits Awarded during the Year"], ["b", "Licences Cancelled after Appeal during the Year"]],
+                      [{"s": s, "a": 7 + i, "b": i} for i, s in enumerate(STATES)], 4, fetched="2026-01-01 00:00 UTC")]
 
 
 class Library(unittest.TestCase):
@@ -86,6 +89,19 @@ class Library(unittest.TestCase):
         self.assertIn("**15**", public.answer("honey production in Goa")[0])
         self.assertIn("```chart", public.answer("plot lac production by year")[0])
         self.assertIn("Only 4 of this dataset's 90 rows", public.answer("Which state has the most lighthouses?")[0])
+
+    def test_a_narrower_column_is_not_the_answer(self):
+        md, src, ok = public.answer("kite licences in Goa")
+        self.assertFalse(ok)
+        self.assertIn("can't answer that exactly", md)
+        for row in ("| Permits Awarded during the Year | 8 |", "| Licences Cancelled after Appeal during the Year | 1 |"):
+            self.assertIn(row, md)
+        self.assertEqual([x["title"] for x in src], [SETS[4]["title"]])
+        self.assertNotIn("| Permits", public.answer("ratio of kite licences in Goa")[0])
+
+    def test_a_year_column_holds_years(self):
+        t = quick.Table(SETS[4])
+        self.assertEqual((t.year, len(t.measures)), (None, 2))
 
     def test_one_group_never_stands_for_everyone(self):
         md, src, ok = public.answer("How many burglaries in Goa?")
