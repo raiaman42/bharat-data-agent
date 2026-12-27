@@ -8,7 +8,7 @@ from app import config, quick  # noqa: E402
 
 DB = config.ROOT / "data" / "rag.db"
 RIGHT = [
-    ("Which state had the most jail inmates in 2017?", ["**Uttar Pradesh**", "**96,383**", "covers 2017 only"]),
+    ("Which state had the most jail inmates in 2017?", ["**Uttar Pradesh**", "**96,383**", "as of 31st December, 2017."]),
     ("Which union territory has the most jail inmates?", ["**Delhi**", "**15,161**"]),
     ("Which state had the lowest jail occupancy rate?", ["**Nagaland**", "**28.9**", "Union territories are left out"]),
     ("top 5 states by jail occupancy rate", ["**Uttar Pradesh**", "**165**"]),
@@ -29,7 +29,7 @@ RIGHT = [
     ("MGNREGA water expenditure in Rajasthan in 2018-19", ["**205,798.49**"]),
     ("Which state has the longest PMGSY roads?", ["**Madhya Pradesh**", "**80,337**"]),
     ("unsurfaced roads in Bihar", ["**11,676**"]),
-    ("How many zero balance accounts in public sector banks?", ["**48,592,852**"]),
+    ("How many zero balance accounts in public sector banks?", ["**48,592,852**", "as of 24-Feb-2016."]),
     ("Which state has the most locations monitored for heavy metals?", ["**Gujarat**", "**82**"]),
     ("Which city has the highest PM2.5?", ["Jawaharlal Nehru Stadium", "**370**", "Only 300 of"]),
     ("onion price", ["8 rows match", "fetched on"]),

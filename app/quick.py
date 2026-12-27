@@ -433,7 +433,10 @@ def answer(question):
     d = r.t.d
     notes = [r.note] if r.note else []
     span = r.t.span()
-    if span:
+    as_of = re.search(r"\b(?:as on|up ?to) (.{0,20}?\b(?:19|20)\d\d)\b", d["title"], re.I)
+    if as_of and r.t.year is None and not any(r.t.col_years.values()):  # a position on one date, not a year's activity
+        notes.append(f"These figures are as of {as_of[1]}.")
+    elif span:
         notes.append(f"This data covers {span} only.")
     elif "current" not in r.t.title and d["updated"]:
         notes.append(f"The dataset gives no period. It was last updated on data.gov.in on {d['updated'][:10]}.")
