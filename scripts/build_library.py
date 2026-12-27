@@ -122,9 +122,9 @@ def pick(records):
 
 
 class Pace:
-    """When requests may start. data.gov.in drops every connection for some minutes after too many requests, so a drop means
-    a rest and a slower pace, and a long run without one means a slightly faster pace."""
-    REST, FASTEST, SLOWEST = 180, 1.0, 20.0
+    """When requests may start. data.gov.in often accepts no connection for some minutes, at any pace, so a drop means
+    a short rest before the next try and a slightly slower pace, and a run without one means a slightly faster pace."""
+    REST, FASTEST, SLOWEST = 25, 1.0, 4.0
 
     def __init__(self, gap=2.0):
         self.gap, self.next, self.well, self.rests, self.lock = gap, 0.0, 0, 0, threading.Lock()
@@ -144,7 +144,7 @@ class Pace:
     def dropped(self):
         with self.lock:
             if self.next < time.time() + self.REST / 2:  # requests that were under way together count as one drop
-                self.gap, self.well, self.rests = min(self.SLOWEST, self.gap * 1.4), 0, self.rests + 1
+                self.gap, self.well, self.rests = min(self.SLOWEST, self.gap * 1.15), 0, self.rests + 1
                 self.next = time.time() + self.REST
 
 
@@ -167,7 +167,7 @@ def download(chosen, work, key, minutes, workers):
             if "records" not in j:
                 pace.dropped()
                 bad += 1
-                if bad == 4:
+                if bad == 60:  # half an hour or more without an answer
                     with lock:
                         seen["failed"] += 1
                     return

@@ -103,10 +103,10 @@ class Library(unittest.TestCase):
         p = build_library.Pace(gap=2.0)
         p.dropped()
         p.dropped()  # the same drop, seen by a second request
-        self.assertEqual((round(p.gap, 2), p.rests), (2.8, 1))
+        self.assertEqual((round(p.gap, 2), p.rests), (2.3, 1))
         for _ in range(60):
             p.good()
-        self.assertLess(p.gap, 2.8)
+        self.assertLess(p.gap, 2.3)
 
     def test_a_year_column_holds_years(self):
         t = quick.Table(SETS[4])
