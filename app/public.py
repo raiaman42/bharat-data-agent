@@ -265,6 +265,9 @@ def main():
     fixed = store.datasets()  # nothing changes the data while the site runs
     store.datasets = lambda: fixed
     starters()  # reads every table once, before the first visitor
+    if misses:
+        kept = misses.keep_copies()
+        print("Failed questions are copied to the private repository" if kept else "Failed questions stay on this server only", flush=True)
     print(f"Public site on port {port}, {len(fixed)} datasets", flush=True)
     Server(("0.0.0.0", port), Handler).serve_forever()
 

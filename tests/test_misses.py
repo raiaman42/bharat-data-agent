@@ -83,6 +83,39 @@ class T(unittest.TestCase):
         with self.assertRaises(ValueError):
             Handler.post_misses(None, row["key"], {}, {"status": "fixed"})
 
+    def test_copies_go_to_a_private_repository_only(self):
+        import base64
+        import time
+        calls, private = [], True
+
+        def call(store, path, body=None):
+            calls.append((path, body))
+            return {"content": {"sha": f"s{len(calls)}"}} if body else {"private": private}
+        env = {"BHARAT_QUESTIONS_REPO": "me/questions", "BHARAT_QUESTIONS_TOKEN": "t"}
+        self.assertFalse(misses.keep_copies())  # off unless both are set
+
+        def ask(text, wanted):
+            misses.record(text, "refused", source="site")
+            end = time.time() + 5
+            while len(calls) < wanted and time.time() < end:
+                time.sleep(0.01)
+            time.sleep(0.05)
+        with mock.patch.dict(os.environ, env), mock.patch.object(misses.Store, "call", call), mock.patch.object(misses, "_waiting", misses.threading.Event()):
+            self.assertTrue(misses.keep_copies(pause=0))
+            ask("rivers?", 2)
+            ask("lakes?", 3)
+        self.assertEqual([p.split("/")[1] if p else "" for p, _ in calls], ["", "contents", "contents"])
+        self.assertEqual((calls[1][1].get("sha"), calls[2][1]["sha"], calls[1][0]), (None, "s2", calls[2][0]))
+        self.assertEqual({r["question"] for r in json.loads(base64.b64decode(calls[2][1]["content"]))}, {"rivers?", "lakes?"})
+        calls.clear()
+        private = False
+        with mock.patch.dict(os.environ, env), mock.patch.object(misses.Store, "call", call), mock.patch.object(misses, "_waiting", misses.threading.Event()), \
+                mock.patch("builtins.print") as said:
+            misses.keep_copies(pause=0)
+            ask("ponds?", 1)
+        self.assertEqual(calls, [("", None)])
+        self.assertIn("not private", said.call_args[0][0])
+
     def test_collecting_from_the_public_site(self):
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer

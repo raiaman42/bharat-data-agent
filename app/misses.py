@@ -3,12 +3,15 @@
 Only a question that failed is stored, with the start of its answer and the reason. Nothing is sent anywhere. The file is
 data/misses.db, or the folder in BHARAT_PRIVATE. Set BHARAT_RECORD=0 to turn recording off.
 """
+import base64
 import hashlib
 import json
 import os
 import re
 import sqlite3
+import threading
 import time
+import urllib.error
 import urllib.request
 from contextlib import closing
 from pathlib import Path
@@ -80,6 +83,7 @@ def record(question, reasons, answer="", seconds=0, source="mac"):
         q = clean(question.strip(), 500)
         merge([{"key": key_of(q, source), "question": q, "answer": clean(answer, 600), "reasons": reasons, "seconds": round(seconds, 1),
                 "source": source, "count": 1, "first": now, "last": now}], add=True)
+        _waiting.set()
         return True
     except Exception as e:
         print(f"  Could not record the question: {e!r}")
@@ -129,6 +133,65 @@ def collect():
     good = [dict(x, source="site") for x in rows[:KEEP] if isinstance(x, dict) and isinstance(x.get("question"), str)
             and isinstance(x.get("reasons"), list) and all(isinstance(x.get(k), (int, float)) for k in ("first", "last"))]
     return merge(good)
+
+
+GITHUB = "https://api.github.com"
+_waiting = threading.Event()
+
+
+class Store:
+    """Copies this server's failed questions to a private GitHub repository, because a free host wipes its disk.
+
+    Each run of the server writes its own file, so two runs never overwrite each other. The token needs only
+    "Contents: read and write" on that one repository."""
+
+    def __init__(self, repo, token):
+        self.url = f"{GITHUB}/repos/{repo}"
+        self.head = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "User-Agent": "bharat-data-agent"}
+        self.file = time.strftime("site/%Y-%m-%d-%H%M%S-", time.gmtime()) + os.urandom(3).hex() + ".json"
+        self.sha = None
+
+    def call(self, path, body=None):
+        req = urllib.request.Request(self.url + path, json.dumps(body).encode() if body else None, self.head, method="PUT" if body else "GET")
+        with urllib.request.build_opener(_Stay).open(req, timeout=30) as r:
+            return json.loads(r.read())
+
+    def private(self):
+        return self.call("").get("private") is True
+
+    def save(self):
+        rows = sorted(export(), key=lambda r: -r["last"])[:500]
+        if not rows:
+            return False
+        body = {"message": "Failed questions", "content": base64.b64encode(json.dumps(rows, ensure_ascii=False, indent=1).encode()).decode()}
+        if self.sha:
+            body["sha"] = self.sha
+        self.sha = self.call(f"/contents/{self.file}", body)["content"]["sha"]
+        return True
+
+
+def keep_copies(pause=60):
+    """Runs beside the public site. Does nothing unless the repository and its token are set."""
+    repo, token = os.environ.get("BHARAT_QUESTIONS_REPO", ""), os.environ.get("BHARAT_QUESTIONS_TOKEN", "")
+    if not token or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        return False
+
+    def work():
+        store, checked = Store(repo, token), False
+        while True:
+            _waiting.wait()
+            _waiting.clear()
+            try:
+                checked = checked or store.private()
+                if not checked:
+                    print("Failed questions are not copied: that repository is not private.", flush=True)
+                    return
+                store.save()
+            except Exception as e:  # the next failed question tries again
+                print(f"Could not copy the failed questions: {type(e).__name__} {getattr(e, 'code', '')}", flush=True)
+            time.sleep(pause)
+    threading.Thread(target=work, daemon=True).start()
+    return True
 
 
 def export(since=0, status=None):

@@ -15,3 +15,7 @@ services:
         value: "1"
       - key: BHARAT_OWNER_TOKEN # lets the owner read the questions the site could not answer
         generateValue: true
+      - key: BHARAT_QUESTIONS_REPO # a private repository that keeps the failed questions, because the free disk is wiped
+        value: raiaman42/bharat-data-agent-questions
+      - key: BHARAT_QUESTIONS_TOKEN # a GitHub token for that repository only, Contents: read and write
+        sync: false
