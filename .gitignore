@@ -1,0 +1,24 @@
+# Downloaded on first start
+models/
+runtime/
+
+# Yours: never commit
+config/secrets.json
+data/sessions/
+workspace/
+.env
+
+__pycache__/
+*.pyc
+*.part
+*.tmp
+*.log
+.DS_Store
+nohup.out
+*.db-journal
+
+# Editors and virtual environments
+.idea/
+.vscode/
+.venv/
+venv/

@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<title>Bharat Data Agent</title>
+<style>
+:root{--bg:#f2f6f5;--side:#e6eeec;--card:#fff;--ink:#15302f;--mute:#4e6664;--line:#cbd9d6;--accent:#0a6767;--on:#fff;--tint:#d8ebe7;--gold:#925400;--goldbg:#fdf0d9;--bad:#a92c22;--badbg:#fbe5e2;--ok:#1c6b3c;--okbg:#def1e4;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:"Noto Sans","Segoe UI",system-ui,-apple-system,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1b1d;--side:#0b1517;--card:#17272a;--ink:#dfebe9;--mute:#9bb3b0;--line:#2b4144;--accent:#6fcbc3;--on:#06211f;--tint:#1b3c3c;--gold:#f0b45b;--goldbg:#33270f;--bad:#ff9d92;--badbg:#3d1d1a;--ok:#86d6a1;--okbg:#17351f}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{font:15px/1.6 var(--sans);color:var(--ink);background:var(--bg);display:grid;grid-template-columns:280px minmax(0,1fr) auto;height:100dvh;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid var(--line);border-radius:7px;padding:5px 11px;min-height:34px}
+button:hover:not(:disabled){border-color:var(--accent)}button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button.ghost{border-color:transparent}button.armed{color:var(--bad);border-color:var(--bad)}
+input,textarea,select{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--accent)}label{display:block;font-size:13px;font-weight:600;margin:0 0 4px}
+.small{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+#side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{padding:16px 16px 12px;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.brand i{display:block;width:44px;height:4px;margin-top:8px;border-radius:2px;background:linear-gradient(90deg,var(--gold) 33%,var(--line) 33% 66%,var(--accent) 66%)}
+#new{margin:0 14px 12px}
+[role=tablist]{display:flex;padding:0 8px;border-bottom:1px solid var(--line)}
+[role=tab]{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;padding:6px 2px;font-size:13px;color:var(--mute)}
+[role=tab][aria-selected=true]{color:var(--ink);font-weight:600;border-color:var(--accent)}
+[role=tabpanel]{flex:1;overflow:auto;padding:12px;min-height:0}
+.row{display:flex;gap:4px;align-items:center;border-radius:7px}.row.on{background:var(--tint)}
+.row>button:first-child{flex:1;min-width:0;text-align:left;border-color:transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row>button:last-child:not(:first-child){font-size:12px;padding:3px 7px;flex:none;color:var(--mute)}.row>button.armed:last-child{color:var(--bad)}
+.ds{padding:10px 0;border-bottom:1px solid var(--line)}.ds b{display:block;line-height:1.4;overflow-wrap:anywhere}.ds button{font-size:12px;min-height:28px;padding:2px 8px;margin-top:5px}
+form.box{margin:0 0 16px}.inline{display:flex;gap:6px}.inline input{min-width:0;flex:1}
+#p-memory{display:flex;flex-direction:column;gap:8px}#mem{flex:1;min-height:180px;resize:none;font:13px/1.5 var(--mono)}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+#top{display:flex;align-items:center;gap:8px;padding:9px 16px;border-bottom:1px solid var(--line)}
+#title{flex:1;min-width:0;font-size:15px;font-weight:600;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#menuBtn{display:none}
+#stage{padding:9px 16px;background:var(--goldbg);color:var(--gold);font-size:14px}
+#scroll{flex:1;overflow:auto;padding:24px 20px}
+.thread{max-width:780px;margin:0 auto}
+.empty{padding-top:7vh}.empty h2{font-size:27px;line-height:1.25;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}.empty p{max-width:58ch;color:var(--mute);margin:0 0 20px}
+.ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.ex button{background:var(--card);text-align:left;padding:12px 14px;overflow-wrap:anywhere}
+.user{background:var(--tint);border-radius:12px 12px 3px 12px;padding:10px 15px;margin:22px 0 16px auto;max-width:85%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere}
+.turn{margin-bottom:20px}
+.md{overflow-wrap:anywhere}.md>:first-child{margin-top:0}.md p{margin:.6em 0}.md h1,.md h2,.md h3,.md h4{line-height:1.3;margin:1.1em 0 .4em}.md h1{font-size:21px}.md h2{font-size:18px}.md h3,.md h4{font-size:16px}
+.md.note{color:var(--mute)}
+.md ul,.md ol{padding-left:1.5em;margin:.5em 0}
+code{font:.88em var(--mono);background:var(--tint);padding:1px 5px;border-radius:4px}
+pre{font:13px/1.5 var(--mono);background:var(--side);border:1px solid var(--line);border-radius:7px;padding:10px 12px;overflow:auto;margin:.6em 0;max-height:420px}pre code{background:none;padding:0;font:inherit}
+pre.wrap{white-space:pre-wrap;overflow-wrap:anywhere}
+.tw{overflow-x:auto;margin:.8em 0}table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid var(--line);padding:6px 12px 6px 0;text-align:left;vertical-align:top;overflow-wrap:normal}th{border-bottom:2px solid var(--accent)}
+.cite{font-size:.8em;font-weight:600;text-decoration:none;background:var(--tint);border-radius:4px;padding:1px 5px;margin:0 1px}
+details.tool,details.agent{border:1px solid var(--line);border-radius:8px;margin:7px 0;background:var(--card)}
+summary{cursor:pointer;display:flex;gap:8px;align-items:center;padding:6px 11px;font-size:13px;min-height:34px;border-radius:8px}
+summary::-webkit-details-marker{display:none}summary::before{content:"\203A";color:var(--mute);width:8px;transition:transform .12s}details[open]>summary::before{transform:rotate(90deg)}
+summary b{font:600 13px var(--mono);flex:none}summary .arg{flex:1;min-width:0;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:12px;flex:none;border-radius:4px;padding:0 7px;color:var(--gold);background:var(--goldbg)}.st.ok{color:var(--ok);background:var(--okbg)}.st.bad{color:var(--bad);background:var(--badbg)}.st.off{color:var(--mute);background:var(--side)}
+.in{padding:0 12px 10px}.agent>.in{font-size:14px}.k{font-size:12px;font-weight:600;color:var(--mute);margin-top:6px}
+.add{color:var(--ok);background:var(--okbg);display:block}.del{color:var(--bad);background:var(--badbg);display:block}.same{display:block}
+.appr{border:2px solid var(--gold);border-radius:9px;padding:11px 14px;margin:8px 0;background:var(--card)}.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.msg{border-radius:7px;padding:8px 12px;margin:8px 0;font-size:14px;background:var(--side);overflow-wrap:anywhere}.msg.err{color:var(--bad);background:var(--badbg)}
+.work{font-size:13px;color:var(--mute)}.work::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:8px;animation:p 1.3s infinite}@keyframes p{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#comp{padding:10px 20px 14px;position:relative}.cbox{max-width:780px;margin:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px;position:relative}.cbox:focus-within{border-color:var(--accent)}
+#input{border:0;background:none;resize:none;max-height:200px;padding:4px 6px;display:block;outline:0}
+.bar{display:flex;gap:8px;align-items:center;margin-top:6px}.bar select{width:auto;font-size:13px;padding:5px 8px}.bar .sp{flex:1}
+#menu{position:absolute;bottom:calc(100% + 6px);left:0;right:0;max-height:270px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:5px;box-shadow:0 8px 24px #0003;z-index:5}
+#menu div{padding:7px 10px;border-radius:6px;cursor:pointer}#menu div[aria-selected=true]{background:var(--tint)}#menu b{font:600 13px var(--mono);margin-right:10px}
+#panel{width:300px;border-left:1px solid var(--line);background:var(--side);overflow:auto;padding:14px 16px}#panel.shut{display:none}
+#panel h2{font-size:14px;margin:18px 0 6px}#panel h2:first-of-type{margin-top:0}.ph{display:flex;justify-content:flex-end;height:0}
+#panel ul{list-style:none;margin:0;padding:0}.todo{display:flex;gap:9px;padding:4px 0;font-size:14px}.todo span:first-child{flex:none;width:15px;height:15px;margin-top:4px;border:2px solid var(--mute);border-radius:4px}.todo.in_progress{font-weight:600}.todo.in_progress span:first-child{border-color:var(--gold);background:linear-gradient(90deg,var(--gold) 50%,transparent 50%)}.todo.done{color:var(--mute)}.todo.done span:first-child{background:var(--accent);border-color:var(--accent)}
+.src{padding:9px 8px;border-bottom:1px solid var(--line);font-size:14px;border-radius:6px;overflow-wrap:anywhere}.src.hit{background:var(--goldbg)}.src p{margin:3px 0 0}
+dialog{width:min(860px,94vw);max-height:86vh;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:16px}dialog::backdrop{background:#0008}.dh{display:flex;gap:10px;align-items:center}.dh h2{flex:1;font:600 14px var(--mono);margin:0;overflow-wrap:anywhere}
+#toast{position:fixed;bottom:130px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:8px;max-width:88vw;z-index:30;font-size:14px}
+#scrim{display:none}
+@media(max-width:1050px){#panel{position:fixed;inset:0 0 0 auto;width:min(320px,88vw);z-index:20}body{grid-template-columns:260px minmax(0,1fr)}}
+@media(max-width:760px){body{grid-template-columns:minmax(0,1fr)}#menuBtn{display:block}#side{position:fixed;inset:0 auto 0 0;width:min(310px,88vw);z-index:20;visibility:hidden;transform:translateX(-100%);transition:transform .16s}#side.open{visibility:visible;transform:none}#scrim.on{display:block;position:fixed;inset:0;background:#0007;z-index:15}#scroll{padding:16px 14px}#comp{padding:8px 10px 10px}#top{padding:8px 10px}input,textarea,select,#input{font-size:16px}.bar select{max-width:160px}}
+</style>
+</head>
+<body>
+<nav id="side" aria-label="Chats and workspace">
+  <div class="brand">Bharat Data Agent<i></i></div>
+  <button id="new" class="pri">New chat</button>
+  <div role="tablist" aria-label="Sidebar sections">
+    <button role="tab" id="t-chats" aria-controls="p-chats" aria-selected="true">Chats</button>
+    <button role="tab" id="t-data" aria-controls="p-data" aria-selected="false" tabindex="-1">Datasets</button>
+    <button role="tab" id="t-files" aria-controls="p-files" aria-selected="false" tabindex="-1">Files</button>
+    <button role="tab" id="t-memory" aria-controls="p-memory" aria-selected="false" tabindex="-1">Memory</button>
+  </div>
+  <div role="tabpanel" id="p-chats" aria-labelledby="t-chats"></div>
+  <div role="tabpanel" id="p-data" aria-labelledby="t-data" hidden>
+    <form class="box" id="dsForm"><label for="rid">Add a dataset by resource ID</label><div class="inline"><input id="rid" required autocomplete="off" spellcheck="false" placeholder="UUID from data.gov.in"><button>Add</button></div><div class="small" id="dsMsg" role="status"></div></form>
+    <form class="box" id="keyForm"><label for="key">data.gov.in API key</label><div class="inline"><input id="key" type="password" required autocomplete="off"><button>Save</button></div><div class="small" id="keyMsg" role="status"></div></form>
+    <div id="dsList"></div>
+  </div>
+  <div role="tabpanel" id="p-files" aria-labelledby="t-files" hidden><div class="small" id="ws"></div><div id="fileList"></div></div>
+  <div role="tabpanel" id="p-memory" aria-labelledby="t-memory" hidden><label for="mem">Notes the agent keeps between chats</label><textarea id="mem" spellcheck="false"></textarea><button id="memSave">Save memory</button></div>
+</nav>
+<div id="scrim"></div>
+<main>
+  <header id="top"><button id="menuBtn" aria-controls="side" aria-expanded="false">Menu</button><h1 id="title">New chat</h1><button id="panelBtn" aria-controls="panel" aria-expanded="true">Activity</button></header>
+  <div id="stage" role="status">Connecting to the local server</div>
+  <div id="scroll" tabindex="0" role="region" aria-label="Conversation"></div>
+  <div id="comp"><div class="cbox">
+    <div id="menu" role="listbox" aria-label="Commands" hidden></div>
+    <textarea id="input" rows="1" aria-label="Message" aria-controls="menu" placeholder="Ask about the data, or type / for commands"></textarea>
+    <div class="bar"><select id="mode" aria-label="Permission mode"><option value="ask">Ask before changes</option><option value="plan">Plan only</option><option value="edits">Accept edits</option></select><button id="undo" class="ghost" title="Undo file changes from the last turn">Undo</button><span class="sp"></span><button id="stop" hidden>Stop</button><button id="send" class="pri" disabled>Send</button></div>
+  </div><div class="small" id="model" style="max-width:780px;margin:6px auto 0"></div></div>
+</main>
+<aside id="panel" aria-label="Activity"><div class="ph"><button id="panelX" class="ghost">Close</button></div>
+  <h2>Plan</h2><ul id="todos"></ul><h2>Agents</h2><ul id="agents"></ul><h2>Sources</h2><div id="sources"></div>
+</aside>
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dh"><h2 id="dlgT"></h2><button id="dlgX">Close</button></div><div id="dlgB"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+/*PURE-START*/
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function safeUrl(u){u=String(u||"").trim();return /^https?:\/\/[^\s]+$/i.test(u)?u:""}
+// Input is escaped before any markup is added. Finished HTML is parked in slots so later rules cannot touch it.
+function renderMd(src,cites){
+  src=String(src==null?"":src).replace(/\0/g,"").replace(/\r\n?/g,"\n");
+  const slots=[],park=x=>"\0"+(slots.push(x)-1)+"\0";
+  const unpark=x=>x.replace(/\0(\d+)\0/g,(_,i)=>unpark(slots[+i]));
+  const link=(u,t)=>park('<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+t+"</a>");
+  const inline=raw=>{
+    let s=esc(raw);
+    s=s.replace(/(`+)(.+?)\1/g,(_,a,c)=>park("<code>"+c+"</code>"));
+    s=s.replace(/\[([^\[\]\n]+)\]\((https?:\/\/(?:&amp;|[^\s<>&()\0]|\([^\s()<>&\0]*\))+)\)/gi,(_,t,u)=>link(u,t));
+    s=s.replace(/https?:\/\/(?:&amp;|[^\s<>&\0])+/gi,u=>{const m=u.match(/[.,;:!?)\]*]+$/),e=m?m[0]:"";return link(u.slice(0,u.length-e.length),u.slice(0,u.length-e.length))+e});
+    s=s.replace(/\[(\d{1,3}(?:\s*,\s*\d{1,3})*)\]/g,(m,l)=>{const ns=l.split(",").map(x=>+x);
+      return cites&&ns.every(n=>cites.has(n))?ns.map(n=>park('<a class="cite" href="#source-'+n+'" data-n="'+n+'" aria-label="Source '+n+'">'+n+"</a>")).join(""):m});
+    s=s.replace(/\*\*(?=\S)(.+?)\*\*/g,"<strong>$1</strong>").replace(/__(?=\S)(.+?)__/g,"<strong>$1</strong>");
+    s=s.replace(/\*(?=[^\s*])([^*\n]+?)\*/g,"<em>$1</em>").replace(/(^|[^\w])_(?=\S)([^_\n]+?)_(?!\w)/g,"$1<em>$2</em>");
+    return s};
+  const L=src.split("\n"),out=[];let i=0;
+  const item=/^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+  const cells=r=>r.trim().replace(/^\|/,"").replace(/\|$/,"").split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,"|"));
+  const isTable=k=>L[k]!==undefined&&L[k].includes("|")&&L[k+1]!==undefined&&L[k+1].includes("-")&&/^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(L[k+1])&&cells(L[k]).length===cells(L[k+1]).length;
+  const special=k=>/^\s*(```|~~~)/.test(L[k])||/^#{1,6}\s/.test(L[k])||item.test(L[k])||/^\s*>/.test(L[k])||isTable(k);
+  const list=()=>{const f=L[i].match(item),ind=f[1].length,ord=/\d/.test(f[2]);let h=ord?'<ol start="'+parseInt(f[2],10)+'">':"<ul>";
+    while(i<L.length){const m=L[i].match(item);if(!m||m[1].length<ind||(m[1].length<ind+2&&/\d/.test(m[2])!==ord))break;
+      let t=inline(m[3]),sub="";i++;
+      while(i<L.length){const n=L[i].match(item);if(n){if(n[1].length>=ind+2){sub+=list();continue}break}
+        if(L[i].trim()&&/^\s{2,}/.test(L[i])&&!/^\s*(```|~~~)/.test(L[i])){t+="<br>"+inline(L[i].trim());i++;continue}break}
+      h+="<li>"+t+sub+"</li>";
+      if(i+1<L.length&&!L[i].trim()){const n=L[i+1].match(item);if(n&&n[1].length>=ind&&/\d/.test(n[2])===ord)i++}}
+    return h+(ord?"</ol>":"</ul>")};
+  while(i<L.length){const l=L[i];let m;
+    if(!l.trim()){i++;continue}
+    if(m=l.match(/^\s*(```|~~~)/)){const b=[];i++;while(i<L.length&&!L[i].trim().startsWith(m[1]))b.push(L[i++]);i++;out.push(park("<pre><code>"+esc(b.join("\n"))+"</code></pre>"));continue}
+    if(m=l.match(/^(#{1,6})\s+(.*?)\s*#*\s*$/)){const n=Math.min(m[1].length,4);out.push("<h"+n+">"+inline(m[2])+"</h"+n+">");i++;continue}
+    if(/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)){out.push("<hr>");i++;continue}
+    if(isTable(i)){const hd=cells(l);let h='<div class="tw"><table><thead><tr>'+hd.map(c=>"<th>"+inline(c)+"</th>").join("")+"</tr></thead><tbody>";i+=2;
+      while(i<L.length&&L[i].trim()&&L[i].includes("|")){const r=cells(L[i++]);h+="<tr>"+hd.map((_,k)=>"<td>"+inline(r[k]||"")+"</td>").join("")+"</tr>"}
+      out.push(h+"</tbody></table></div>");continue}
+    if(item.test(l)){out.push(list());continue}
+    if(/^\s*>/.test(l)){const b=[];while(i<L.length&&/^\s*>/.test(L[i]))b.push(inline(L[i++].replace(/^\s*>\s?/,"")));out.push("<blockquote>"+b.join("<br>")+"</blockquote>");continue}
+    const b=[inline(l)];i++;while(i<L.length&&L[i].trim()&&!special(i))b.push(inline(L[i++]));out.push("<p>"+b.join("<br>")+"</p>")}
+  return unpark(out.join("\n"))}
+function sseParser(on){let buf="";return{push(t){buf+=t;let m;while(m=buf.match(/\r?\n\r?\n/)){const b=buf.slice(0,m.index);buf=buf.slice(m.index+m[0].length);emit(b)}},end(){if(buf.trim())emit(buf);buf=""}};
+  function emit(b){const d=b.split(/\r?\n/).filter(l=>l.startsWith("data:")).map(l=>l.slice(5).replace(/^ /,"")).join("\n");if(!d)return;let e;try{e=JSON.parse(d)}catch(_){return}if(e&&typeof e==="object")on(e)}}
+function lineDiff(a,b){const A=a===""?[]:a.split("\n"),B=b===""?[]:b.split("\n");
+  if(A.length*B.length>250000)return[...A.map(t=>["del",t]),...B.map(t=>["add",t])];
+  const n=A.length,m=B.length,D=Array.from({length:n+1},()=>new Uint32Array(m+1));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)D[i][j]=A[i]===B[j]?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+  const o=[];let i=0,j=0;while(i<n||j<m){if(i<n&&j<m&&A[i]===B[j]){o.push(["same",A[i]]);i++;j++}else if(i<n&&(j>=m||D[i+1][j]>=D[i][j+1]))o.push(["del",A[i++]]);else o.push(["add",B[j++]])}return o}
+/*PURE-END*/
+const $=id=>document.getElementById(id);
+function h(tag,props,...kids){const e=document.createElement(tag);for(const k in props||{}){const v=props[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(v!=null)e.setAttribute(k,v)}e.append(...kids.flat().filter(x=>x!=null).map(x=>x instanceof Node?x:String(x)));return e}
+const HD={"Content-Type":"application/json","X-App":"1"};
+async function api(url,method,body){const o={method:method||"GET"};if(o.method!=="GET"){o.headers=HD;if(body!==undefined)o.body=JSON.stringify(body)}
+  const r=await fetch(url,o);let j=null;try{j=await r.json()}catch(_){}
+  if(!r.ok||(j&&j.error))throw Error(j&&j.error?String(j.error):"The server returned status "+r.status);return j}
+let tt;function toast(m){$("toast").textContent=m;$("toast").hidden=false;clearTimeout(tt);tt=setTimeout(()=>$("toast").hidden=true,5000)}
+const tried=p=>p.catch(e=>toast(e.message));
+// Two-step buttons stand in for confirm().
+function armed(b,label,fn){const was=b.textContent;let t;const off=()=>{clearTimeout(t);b.textContent=was;b.classList.remove("armed")};
+  b.addEventListener("click",()=>{if(b.classList.contains("armed")){off();fn()}else{b.textContent=label;b.classList.add("armed");t=setTimeout(off,4000)}})}
+let status=null,ready=false,sid=null,view=null,run=null,shown=null,openReq=0;
+const fmt=n=>typeof n==="number"?n.toLocaleString("en-IN"):String(n==null?"?":n);
+const size=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
+
+/* ---- turns ---- */
+const str=v=>typeof v==="string"?v:v==null?"":JSON.stringify(v,null,2);
+function argSummary(a){if(!a||typeof a!=="object")return str(a);for(const k of["command","path","file_path","query","sql","pattern","url","task","prompt","question"])if(a[k])return str(a[k]).replace(/\s+/g," ").slice(0,160);const v=Object.entries(a).map(([k,x])=>k+": "+(typeof x==="string"?x:JSON.stringify(x))).join(", ");return v.replace(/\s+/g," ").slice(0,160)}
+function argView(name,a){a=a&&typeof a==="object"?a:{input:a};
+  const o=a.old_string??a.old_text??a.old,n=a.new_string??a.new_text??a.new;
+  if(name==="bash"&&a.command!=null){const rest={...a};delete rest.command;return[h("pre",{class:"wrap"},str(a.command)),Object.keys(rest).length?h("pre",{class:"wrap"},JSON.stringify(rest,null,2)):null]}
+  if(o!==undefined||n!==undefined){const rest={...a};for(const k of["old_string","old_text","old","new_string","new_text","new"])delete rest[k];
+    return[h("div",{class:"small"},Object.entries(rest).map(([k,v])=>k+": "+str(v)).join(", ")),h("pre",{},lineDiff(str(o),str(n)).map(([c,t])=>h("span",{class:c},(c==="add"?"+ ":c==="del"?"- ":"  ")+t)))]}
+  if(typeof a.content==="string"){const rest={...a};delete rest.content;return[h("div",{class:"small"},Object.entries(rest).map(([k,v])=>k+": "+str(v)).join(", ")),h("pre",{},a.content)]}
+  return[h("pre",{class:"wrap"},JSON.stringify(a,null,2))]}
+function near(){const s=$("scroll");return s.scrollHeight-s.scrollTop-s.clientHeight<110}
+function bottom(){const s=$("scroll");s.scrollTop=s.scrollHeight}
+class Turn{
+  constructor(live){this.live=live;this.body=h("div");this.foot=h("div",{class:"small"});this.el=h("div",{class:"turn"},this.body,this.foot);this.lanes=new Map([["main",{body:this.body,cur:null,last:""}]]);this.tools=new Map();this.appr=new Map();this.agents=[];this.todos=[];this.sources=[];this.blocks=[];this.dirty=new Set();
+    if(live){this.work=h("div",{class:"work",role:"status"},"Working");this.el.insertBefore(this.work,this.foot)}
+    this.el.addEventListener("click",e=>{const c=e.target.closest("a.cite");if(c){e.preventDefault();this.show(+c.dataset.n)}})}
+  cites(){return new Set(this.sources.map(s=>Number(s.n)))}
+  lane(name){name=name||"main";if(!this.lanes.has(name))this.startAgent({agent:name});return this.lanes.get(name)}
+  startAgent(e){let L=this.lanes.get(e.agent);if(L){return L}
+    const st=h("span",{class:"st"},"Running"),body=h("div",{class:"in"});
+    const d=h("details",{class:"agent"},h("summary",{},h("b",{},e.agent),h("span",{class:"arg"},[e.kind,e.task].filter(Boolean).join(": ")),st),body);
+    if(e.task)body.append(h("p",{class:"small"},e.task));
+    this.body.append(d);L={body,cur:null,last:"",st,card:d};this.lanes.set(e.agent,L);
+    this.agents.push({name:e.agent,kind:e.kind||"",task:e.task||"",state:"Running",card:d});return L}
+  text(L,t){if(!L.cur){const el=h("div",{class:"md"});L.body.append(el);L.cur={el,buf:""};this.blocks.push(L.cur)}L.cur.buf+=t;this.paint(L.cur)}
+  paint(b){this.dirty.add(b);if(!this.raf)this.raf=requestAnimationFrame(()=>this.flush())}
+  flush(){cancelAnimationFrame(this.raf);this.raf=0;const n=near();for(const b of this.dirty)b.el.innerHTML=renderMd(b.buf,this.cites());this.dirty.clear();if(n&&this.el.isConnected)bottom()}
+  endBlock(L,note){if(L.cur){L.last=L.cur.buf;if(note)L.cur.el.classList.add("note");L.cur=null}}
+  on(e){const stick=near();let panel=false;switch(e.type){
+    case"token":this.text(this.lane(e.agent),str(e.text));return;
+    case"message_end":this.endBlock(this.lane(e.agent),true);break;
+    case"tool_call":{const L=this.lane(e.agent);this.endBlock(L,true);const st=h("span",{class:"st"},"Running"),inn=h("div",{class:"in"},h("div",{class:"k"},"Input"),argView(e.name,e.args));
+      const d=h("details",{class:"tool"},h("summary",{},h("b",{},e.name),h("span",{class:"arg"},argSummary(e.args)),st),inn);L.body.append(d);this.tools.set(e.id,{d,st,inn});break}
+    case"tool_result":{const t=this.tools.get(e.id);if(t){t.st.textContent=e.ok?"Done":"Failed";t.st.className="st "+(e.ok?"ok":"bad");t.inn.append(h("div",{class:"k"},"Result"),h("pre",{class:"wrap"},str(e.text)||"(no output)"))}this.closeAppr(e.id);break}
+    case"approval":{if(!this.live)break;const L=this.lane(e.agent),t=this.tools.get(e.id);if(t){t.st.textContent="Needs approval"}if(L.card)L.card.open=true;
+      const bs=[["once","Allow once","pri"],["always","Always allow",""],["deny","Deny",""]].map(([d,l,c])=>h("button",{class:c,onclick:async()=>{bs.forEach(b=>b.disabled=true);try{await api("/api/approve","POST",{id:e.id,decision:d});this.decide(e.id,d)}catch(x){bs.forEach(b=>b.disabled=false);toast(x.message)}}},l));
+      const card=h("div",{class:"appr",role:"group","aria-label":"Permission request"},h("div",{role:"alert"},h("b",{},"Allow "+e.name+"?")," "+(e.agent&&e.agent!=="main"?"Requested by "+e.agent+".":"")),argView(e.name,e.args),h("div",{class:"btns"},bs));
+      if(t)t.d.after(card);else L.body.append(card);this.appr.set(e.id,card);card.scrollIntoView({block:"nearest"});break}
+    case"approval_done":this.decide(e.id,e.decision);break;
+    case"todos":this.todos=Array.isArray(e.items)?e.items:[];panel=true;break;
+    case"agent_start":{const L=this.startAgent(e);const a=this.agents.find(a=>a.name===e.agent);if(a&&a.state!=="Running"){a.state="Running";L.st.textContent="Running";L.st.className="st"}panel=true;break}
+    case"agent_end":{const L=this.lane(e.agent),t=str(e.text);if(t){if(L.cur){L.cur.buf=t;this.paint(L.cur)}else if(L.last.trim()!==t.trim())this.text(L,t)}this.endBlock(L);if(L.st){L.st.textContent="Done";L.st.className="st ok"}const a=this.agents.find(a=>a.name===e.agent);if(a)a.state="Done";panel=true;break}
+    case"final":{const L=this.lane("main");if(L.cur&&str(e.text)){L.cur.buf=str(e.text);this.paint(L.cur)}break}
+    case"sources":this.setSources(e.items);panel=true;break;
+    case"notice":this.body.append(h("div",{class:"msg"},str(e.text)));break;
+    case"error":this.body.append(h("div",{class:"msg err",role:"alert"},str(e.message)));break}
+    if(panel&&shown===this)drawPanel();if(stick&&this.el.isConnected)bottom()}
+  decide(id,d){this.closeAppr(id);const t=this.tools.get(id);if(t&&t.st.textContent==="Needs approval"){t.st.textContent=d==="deny"?"Denied":"Running";if(d==="deny")t.st.className="st bad"}}
+  closeAppr(id){const c=this.appr.get(id);if(c){const f=c.contains(document.activeElement);c.remove();this.appr.delete(id);if(f)$("input").focus()}}
+  setSources(items){this.sources=Array.isArray(items)?items:[];this.blocks.forEach(b=>this.paint(b));this.foot.replaceChildren();if(this.sources.length)this.foot.append(h("button",{onclick:()=>this.show()},this.sources.length+(this.sources.length===1?" source":" sources")))}
+  show(n){shown=this;drawPanel(n);panelOpen(true)}
+  finish(){this.live=false;this.flush();this.work?.remove();for(const id of[...this.appr.keys()])this.closeAppr(id);for(const t of this.tools.values())if(/^(Running|Needs)/.test(t.st.textContent)){t.st.textContent="No result";t.st.className="st off"}
+    for(const a of this.agents)if(a.state==="Running"){a.state="Ended";const L=this.lanes.get(a.name);L.st.textContent="Ended";L.st.className="st off"}if(shown===this)drawPanel()}
+}
+function drawPanel(hit){const t=shown,none=x=>h("li",{class:"small"},x);
+  $("todos").replaceChildren(...(t&&t.todos.length?t.todos.map(x=>h("li",{class:"todo "+(["in_progress","done"].includes(x.status)?x.status:"pending")},h("span",{role:"img","aria-label":str(x.status).replace("_"," ")}),h("span",{},str(x.text)))):[none("No plan yet.")]));
+  $("agents").replaceChildren(...(t&&t.agents.length?t.agents.map(a=>h("li",{class:"row"},h("button",{title:a.task,onclick:()=>{a.card.open=true;if(innerWidth<=1050)panelOpen(false);a.card.scrollIntoView({block:"start"})}},a.name+" \u00b7 "+a.state))):[none("No sub-agents used.")]));
+  let el;$("sources").replaceChildren(...(t&&t.sources.length?t.sources.map(s=>{const u=safeUrl(s.url),ti=s.n+". "+(s.title||"Untitled");const d=h("div",{class:"src"+(+s.n===hit?" hit":""),tabindex:"-1"},u?h("a",{href:u,target:"_blank",rel:"noopener noreferrer"},ti):h("b",{},ti),h("p",{class:"small"},str(s.snippet)));if(+s.n===hit)el=d;return d}):[h("div",{class:"small"},"Sources cited in an answer appear here.")]));
+  if(el)setTimeout(()=>{el.scrollIntoView({block:"nearest"});el.focus()},0)}
+function panelOpen(o){$("panel").classList.toggle("shut",!o);$("panelBtn").setAttribute("aria-expanded",o)}
+function sideOpen(o){$("side").classList.toggle("open",o);$("scrim").classList.toggle("on",o);$("menuBtn").setAttribute("aria-expanded",o)}
+
+/* ---- conversation ---- */
+function setView(v,title){view=v;$("scroll").replaceChildren(v);$("title").textContent=title||"New chat";bottom()}
+function newChat(){openReq++;sid=null;shown=null;const v=h("div",{class:"thread"});setView(v);drawEmpty();drawPanel();sideOpen(false);markSession();sync();$("input").focus()}
+function drawEmpty(){if(!view||(view.childElementCount&&!view.querySelector(".empty")))return;
+  const ds=(status&&status.datasets)||[],q=[t=>"What does "+t+" show?",t=>"Which columns does "+t+" have, and what do they mean?",t=>"What are the highest and lowest values in "+t+"?",t=>"Are there gaps or missing values in "+t+"?"];
+  view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},"Answers come from the data.gov.in datasets loaded on this computer, with sources. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
+    ds.length?h("div",{class:"ex"},q.map((f,i)=>f(ds[i%ds.length].title)).map(t=>h("button",{onclick:()=>send(t)},t))):ready?h("button",{class:"pri",onclick:()=>{sideOpen(true);tab("data")}},"Add a dataset"):null))}
+async function openSession(id){const req=++openReq;sideOpen(false);if(run&&run.sid===id){sid=id;shown=run.turn;setView(run.view,run.title);drawPanel();markSession();sync();return}
+  try{const s=await api("/api/sessions/"+encodeURIComponent(id));if(req!==openReq)return;const v=h("div",{class:"thread"});let last=null;
+    for(const m of s.messages||[]){if(m.role==="user")v.append(h("div",{class:"user"},str(m.content)));else{const t=new Turn(false);if(m.sources)t.setSources(m.sources);for(const e of m.steps||[])t.on(e);if(m.content){t.endBlock(t.lane("main"),true);t.text(t.lane("main"),str(m.content))}t.finish();v.append(t.el);last=t}}
+    sid=id;shown=last;setView(v,s.title);drawPanel();markSession();sync()}catch(e){toast(e.message)}}
+function markSession(){for(const r of $("p-chats").children){const on=r.dataset.id===sid&&!!sid;r.classList.toggle("on",on);r.firstChild?.setAttribute?.("aria-current",on)}}
+async function loadSessions(){const l=await api("/api/sessions");
+  $("p-chats").replaceChildren(...(l.length?l.map(s=>{const del=h("button",{"aria-label":"Delete chat "+(s.title||"")},"Delete");armed(del,"Confirm",()=>tried((async()=>{if(run&&run.sid===s.id)throw Error("Stop this chat before deleting it.");await api("/api/sessions/"+encodeURIComponent(s.id),"DELETE");if(sid===s.id)newChat();await loadSessions()})()));
+    return h("div",{class:"row","data-id":s.id},h("button",{title:s.title,onclick:()=>openSession(s.id)},s.title||"Untitled chat"),del)}):[h("div",{class:"small"},"Your chats will be listed here.")]));markSession()}
+function sync(){$("send").disabled=!ready||!!run||!$("input").value.trim();$("send").hidden=!!run;$("stop").hidden=!run;$("undo").disabled=!!run||!sid}
+async function send(text){text=text.trim();if(!text)return;if(!ready)return toast("The model is still loading.");if(run)return toast("Wait for the current reply, or stop it.");
+  const local=text.match(/^\/(clear|undo|help)$/);if(local){setInput("");return client(local[1])}
+  setInput("");view.querySelector(".empty")?.remove();const turn=new Turn(true);view.append(h("div",{class:"user"},text),turn.el);shown=turn;drawPanel();bottom();
+  const r=run={sid,turn,view,title:sid?$("title").textContent:text.slice(0,60),ctl:new AbortController(),stopped:false};if(!sid)$("title").textContent=r.title;sync();let done=false;
+  const on=e=>{if(e.type==="session"){const mine=view===r.view;r.sid=e.id;if(e.title)r.title=e.title;if(mine){sid=e.id;$("title").textContent=r.title}tried(loadSessions())}else if(e.type==="done")done=true;else try{turn.on(e)}catch(x){console.error(x)}};
+  try{const res=await fetch("/api/chat",{method:"POST",headers:HD,body:JSON.stringify({session_id:sid,message:text,mode:$("mode").value}),signal:r.ctl.signal});
+    if(!res.ok){let j;try{j=await res.json()}catch(_){}throw Error(j&&j.error||"The server returned status "+res.status)}
+    const rd=res.body.getReader(),dec=new TextDecoder(),p=sseParser(on);for(;;){const{value,done:d}=await rd.read();if(d)break;p.push(dec.decode(value,{stream:true}));if(done)break}
+    if(!done){p.push(dec.decode());p.end();if(!done&&!r.stopped)turn.on({type:"error",message:"The connection closed before the reply finished."})}else rd.cancel().catch(()=>{})
+  }catch(e){if(!r.stopped)turn.on({type:"error",message:e.message})}
+  if(r.stopped)turn.on({type:"notice",text:"Stopped."});clearTimeout(r.kill);turn.finish();run=null;sync();
+  tried(loadSessions());refresh();if(!$("p-files").hidden)tried(loadFiles());if(!$("p-memory").hidden&&document.activeElement!==$("mem"))tried(loadMemory())}
+function stop(){const r=run;if(!r||r.stopped)return;r.stopped=true;$("stop").disabled=true;const kill=()=>r.ctl.abort();
+  if(r.sid){api("/api/stop","POST",{session_id:r.sid}).catch(kill);r.kill=setTimeout(kill,6000)}else kill();setTimeout(()=>$("stop").disabled=false,1000)}
+async function undo(){if(run)return toast("Stop the current reply first.");if(!sid)return toast("There is nothing to undo in a new chat.");
+  try{const r=await api("/api/undo","POST",{session_id:sid}),l=r.restored||[];toast(l.length?"Restored "+l.join(", "):"No file changes to undo.");if(!$("p-files").hidden)await loadFiles()}catch(e){toast(e.message)}}
+function client(n){if(n==="clear")newChat();else if(n==="undo")undo();else{dialog("Commands and keys",h("div",{},commands().map(c=>h("p",{},h("code",{},"/"+c.name)," "+c.description)),h("p",{class:"small"},"Enter sends. Shift+Enter adds a line. Esc stops the reply.")))}}
+function dialog(t,b){$("dlgT").textContent=t;$("dlgB").replaceChildren(b);if(!$("dlg").open)$("dlg").showModal()}
+
+/* ---- composer ---- */
+const LOCAL=[{name:"clear",description:"Start a new chat"},{name:"undo",description:"Undo file changes from the last turn"},{name:"help",description:"Show commands and keys"}];
+function commands(){return[...((status&&status.commands)||[]).map(c=>({name:str(c.name).replace(/^\//,""),description:str(c.description)})).filter(c=>!LOCAL.some(l=>l.name===c.name)),...LOCAL]}
+let items=[],sel=0;
+function setInput(v){$("input").value=v;grow();drawMenu();sync()}
+function grow(){const i=$("input");i.style.height="auto";i.style.height=Math.min(i.scrollHeight,200)+"px"}
+function drawMenu(reset=true){const m=$("input").value.match(/^\/(\S*)$/);items=m?commands().filter(c=>c.name.startsWith(m[1])):[];if(reset)sel=0;$("menu").hidden=!items.length;
+  $("menu").replaceChildren(...items.map((c,i)=>h("div",{role:"option",id:"o"+i,"aria-selected":i===sel,onmousedown:e=>{e.preventDefault();pick(c)}},h("b",{},"/"+c.name),h("span",{class:"small"},c.description))));
+  if(items.length){$("input").setAttribute("aria-activedescendant","o"+sel);$("menu").children[sel].scrollIntoView({block:"nearest"})}else $("input").removeAttribute("aria-activedescendant")}
+function pick(c){if(LOCAL.includes(c)){setInput("");client(c.name)}else{setInput("/"+c.name+" ");$("input").focus()}}
+$("input").addEventListener("input",()=>{grow();drawMenu();sync()});
+$("input").addEventListener("keydown",e=>{if(e.isComposing)return;const open=!$("menu").hidden;
+  if(open&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();sel=(sel+(e.key==="ArrowDown"?1:items.length-1))%items.length;drawMenu(false)}
+  else if(open&&(e.key==="Tab"&&!e.shiftKey||e.key==="Enter"&&!e.shiftKey&&$("input").value!=="/"+items[sel].name)){e.preventDefault();pick(items[sel])}
+  else if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send($("input").value)}});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||$("dlg").open)return;if(!$("menu").hidden)$("menu").hidden=true;else if($("side").classList.contains("open"))sideOpen(false);else if(innerWidth<=1050&&!$("panel").classList.contains("shut"))panelOpen(false);else stop()});
+$("send").onclick=()=>send($("input").value);$("stop").onclick=stop;armed($("undo"),"Undo file changes?",undo);$("new").onclick=newChat;
+$("menuBtn").onclick=()=>sideOpen(true);$("scrim").onclick=()=>sideOpen(false);$("panelBtn").onclick=()=>panelOpen($("panel").classList.contains("shut"));$("panelX").onclick=()=>panelOpen(false);$("dlgX").onclick=()=>$("dlg").close();
+
+/* ---- sidebar ---- */
+const TABS=["chats","data","files","memory"];
+function tab(n){for(const t of TABS){const on=t===n;$("t-"+t).setAttribute("aria-selected",on);$("t-"+t).tabIndex=on?0:-1;$("p-"+t).hidden=!on}if(n==="files")tried(loadFiles());if(n==="memory")tried(loadMemory())}
+TABS.forEach((t,i)=>{$("t-"+t).onclick=()=>tab(t);$("t-"+t).onkeydown=e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?3:0;if(d){const n=TABS[(i+d)%4];tab(n);$("t-"+n).focus()}}});
+function drawDatasets(){const l=status.datasets||[];$("keyMsg").textContent=status.has_key?"A key is saved. Enter another to replace it.":"No key saved.";
+  $("dsList").replaceChildren(...(l.length?l.map(d=>{const u=safeUrl(d.url),b=h("button",{"aria-label":"Remove "+d.title},"Remove");armed(b,"Confirm remove",()=>tried(api("/api/datasets/"+encodeURIComponent(d.id),"DELETE").then(refresh)));
+    const when=d.fetched_at?new Date(typeof d.fetched_at==="number"&&d.fetched_at<1e12?d.fetched_at*1000:d.fetched_at):null;
+    return h("div",{class:"ds"},h("b",{},u?h("a",{href:u,target:"_blank",rel:"noopener noreferrer"},d.title):d.title),h("div",{class:"small"},d.org||""),h("div",{class:"small"},fmt(d.rows)+(d.total!=null?" of "+fmt(d.total):"")+" rows"+(when&&!isNaN(when)?", fetched "+when.toLocaleDateString("en-IN",{dateStyle:"medium"}):"")),b)}):[h("div",{class:"small"},"No datasets loaded.")]))}
+async function loadFiles(){const l=await api("/api/files");$("fileList").replaceChildren(...(l.length?l.map(f=>h("div",{class:"row"},h("button",{title:f.path,onclick:()=>tried(api("/api/file?path="+encodeURIComponent(f.path)).then(r=>dialog(r.path,h("pre",{},str(r.content)))))},f.path),h("span",{class:"small"},size(f.size)))):[h("div",{class:"small"},"The workspace is empty.")]))}
+async function loadMemory(){$("mem").value=(await api("/api/memory")).content||""}
+$("memSave").onclick=()=>tried(api("/api/memory","POST",{content:$("mem").value}).then(()=>toast("Memory saved.")));
+$("dsForm").onsubmit=async e=>{e.preventDefault();const id=$("rid").value.trim(),b=e.target.querySelector("button");if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)){$("dsMsg").textContent="Enter a resource ID such as 12345678-1234-1234-1234-123456789abc.";return}
+  b.disabled=true;$("dsMsg").textContent="Downloading and indexing. This can take a minute.";try{const r=await api("/api/datasets","POST",{resource_id:id});$("dsMsg").textContent="Added "+r.title+" ("+fmt(r.rows)+" rows).";$("rid").value="";await refresh()}catch(x){$("dsMsg").textContent=x.message}b.disabled=false};
+$("keyForm").onsubmit=async e=>{e.preventDefault();const k=$("key").value.trim();$("key").value="";try{await api("/api/settings","POST",{api_key:k});await refresh();$("keyMsg").textContent="Key saved."}catch(x){$("keyMsg").textContent=x.message}};
+async function refresh(){try{status=await api("/api/status")}catch(_){return}drawDatasets();drawEmpty()}
+async function poll(){let wait=true;try{status=await api("/api/status");$("stage").textContent=status.ready?"":(status.stage||"Starting");
+    $("model").textContent=[status.chat_model,status.embed_model].filter(Boolean).join(" with ");$("ws").textContent=status.workspace?"Workspace: "+status.workspace:"";
+    drawDatasets();if(status.ready){ready=true;wait=false;$("stage").hidden=true;tried(loadSessions())}drawEmpty();sync()
+  }catch(e){$("stage").textContent="Cannot reach the local server. Trying again."}
+  if(wait)setTimeout(poll,2000)}
+if(innerWidth<=1050)panelOpen(false);newChat();poll();
+</script>
+</body>
+</html>
