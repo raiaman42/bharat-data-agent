@@ -8,7 +8,7 @@ from app import config, quick  # noqa: E402
 
 DB = config.ROOT / "data" / "rag.db"
 RIGHT = [
-    ("Which state had the most jail inmates in 2017?", ["**Uttar Pradesh**", "**96,383**"]),
+    ("Which state had the most jail inmates in 2017?", ["**Uttar Pradesh**", "**96,383**", "covers 2017 only"]),
     ("Which union territory has the most jail inmates?", ["**Delhi**", "**15,161**"]),
     ("Which state had the lowest jail occupancy rate?", ["**Nagaland**", "**28.9**", "Union territories are left out"]),
     ("top 5 states by jail occupancy rate", ["**Uttar Pradesh**", "**165**"]),
@@ -17,14 +17,14 @@ RIGHT = [
     ("Which state built the most household toilets (IHHLs)?", ["**Uttar Pradesh**", "**19,168,197**"]),
     ("How many toilets were built in India?", ["**96,848,153**"]),
     ("Compare toilets built in Bihar and Kerala", ["11,199,505", "226,604"]),
-    ("What was the average MGNREGA wage in each year?", ["143.92", "154.08", "161.65", "169.44", "179.12"]),
+    ("What was the average MGNREGA wage in each year?", ["covers 2014-15 to 2018-19 only", "143.92", "154.08", "161.65", "169.44", "179.12"]),
     ("What was the average MGNREGA wage in 2016-17?", ["**161.65**"]),
     ("Which state had the most rape convicts?", ["**Uttar Pradesh**", "**1,952**", "uses the latest, 2016"]),
     ("Which district in Bihar has the most manufacturing units?", ["**PATNA**", "**23,233**"]),
     ("Which district has the most service units?", ["**MAHARASHTRA, PUNE**", "**181,860**"]),
-    ("Which state has the most service units?", ["**MAHARASHTRA**", "**1,362,132**", "added up"]),
+    ("Which state has the most service units?", ["**MAHARASHTRA**", "**1,362,132**", "added up", "last updated on data.gov.in on 2022-04-01"]),
     ("What was the mean temperature of India in 2005?", ["**24.58**"]),
-    ("Which was the hottest year in India?", ["**1995**", "**25.29**"]),
+    ("Which was the hottest year in India?", ["**1995**", "**25.29**", "covers 1901 to 2012 only"]),
     ("Which state spent the most on water works under MGNREGA?", ["**Tamil Nadu**", "**284,033.18**"]),
     ("MGNREGA water expenditure in Rajasthan in 2018-19", ["**205,798.49**"]),
     ("Which state has the longest PMGSY roads?", ["**Madhya Pradesh**", "**80,337**"]),

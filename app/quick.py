@@ -97,6 +97,14 @@ class Table:
                 self.values[i][" ".join(words(v))].add(v)
         self.subtotals = any(isinstance(r[i], str) and "total" in r[i].lower() for r in self.rows for i in self.text)
 
+    def span(self):
+        """The years the figures cover, so an old table is not read as today's position."""
+        if self.year is not None:
+            ys = {y for r in self.rows for y in years(str(r[self.year]))}
+        else:
+            ys = set().union(*self.col_years.values()) or self.title_years
+        return " to ".join(dict.fromkeys((min(ys), max(ys)))) if ys else ""
+
     def nonsum(self, i, group):
         return bool((self.words[i] | (self.title & {"temperature", "wage", "price"})) & group)
 
@@ -424,6 +432,11 @@ def answer(question):
     _, body, r = found[0]
     d = r.t.d
     notes = [r.note] if r.note else []
+    span = r.t.span()
+    if span:
+        notes.append(f"This data covers {span} only.")
+    elif "current" not in r.t.title and d["updated"]:
+        notes.append(f"The dataset gives no period. It was last updated on data.gov.in on {d['updated'][:10]}.")
     if d["rows"] < d["total"]:
         notes.append(f"Only {d['rows']:,} of this dataset's {d['total']:,} rows are loaded, so this may be incomplete.")
     if "current" in r.t.title:
