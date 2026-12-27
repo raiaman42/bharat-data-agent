@@ -13,7 +13,6 @@ It is a retrieval (RAG) app with an agent on top. The agent can search the datas
 - [Strengths](#strengths)
 - [Limitations](#limitations)
 - [Scope for improvement](#scope-for-improvement)
-- [Failed questions by day](#failed-questions-by-day)
 - [Data and licences](#data-and-licences)
 
 ## Launch the app
@@ -120,7 +119,7 @@ Hover over the graph to see each value, or open *Show the figures* for the table
 
 **What is covered.** `what data do you have`, `is there district-wise data on toilets` and `can you run scripts` are answered at once. If you ask which city or state leads and the data has no cities or states, the app says so.
 
-**Failed questions.** When the app can't answer, is slow, or you press **Not helpful**, it saves the question in `data/misses.db` on your computer so that it can be fixed. Emails, long numbers and keys are removed first. The app itself sends this file nowhere. Set `BHARAT_RECORD=0` to turn it off. [How questions become fixes](loop/README.md).
+**Failed questions.** When the app can't answer, is slow, or you press **Not helpful**, it saves the question in `data/misses.db` on your computer so that it can be fixed. Emails, long numbers and keys are removed first. The app itself sends this file nowhere. Set `BHARAT_RECORD=0` to turn it off. [How questions become fixes](loop/README.md). [Daily summaries](daily-summary).
 
 **Updates.** `python3 update.py` tests the newest version on your computer and installs it only if the tests pass. `python3 update.py --undo` goes back. It is for folders that are not a git clone. With `"auto_update": true` in `config/settings.json`, the running app does this by itself, which is off by default.
 
@@ -233,16 +232,6 @@ Most useful first:
 8. **Join datasets.** Match state and district names across tables, so questions can combine them.
 9. **Automatic tests.** Run the test suite, now run on macOS and Linux for every change, on Windows too, and verify the downloads of llama.cpp and the optional models.
 10. **An installer.** Package it so people can start it without Python or a terminal.
-
-## Failed questions by day
-
-Questions the app could not answer well, and what became of them. The [question loop](loop/README.md) turns them into fixes. This page is public, so it shows counts only: the questions themselves stay with the owner. Days are in India time, and a question counts once, on the day it first failed. One question can have several kinds of failure.
-
-<!-- failed questions: start -->
-| Day | New failed questions | Fixed | Not fixed yet | Skipped | Kinds of failure |
-|---|---|---|---|---|---|
-| 27 Dec 2026 | 7 | 7 | 0 | 0 | refused 6, wrong answer 1 |
-<!-- failed questions: end -->
 
 ## Data and licences
 
