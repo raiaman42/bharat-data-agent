@@ -161,6 +161,12 @@ class Handler(BaseHTTPRequestHandler):
         return {"ok": True}
 
     def post_settings(self, arg, q, body):
+        if "site" in body:  # the public site whose failed questions this app collects
+            site, token = str(body["site"]).strip().rstrip("/"), str(body.get("site_token") or "").strip()
+            if site and not (site.startswith("https://") and len(token) >= 24):
+                raise ValueError("Give the site's https:// address and its full owner token.")
+            config.save_secrets(site=site, site_token=token)
+            return {"ok": True, "new": misses.collect()}
         config.save_api_key(str(body.get("api_key") or ""))
         return {"ok": True}
 

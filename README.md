@@ -8,6 +8,7 @@ It is a retrieval (RAG) app with an agent on top. The agent can search the datas
 
 - [Launch the app](#launch-the-app)
 - [Use it](#use-it)
+- [Put it online](#put-it-online)
 - [How it works](#how-it-works)
 - [Strengths](#strengths)
 - [Limitations](#limitations)
@@ -116,6 +117,12 @@ Hover over the graph to see each value, or open *Show the figures* for the table
 
 ![A line graph of India's mean temperature](docs/graph.png)
 
+**What is covered.** `what data do you have`, `is there district-wise data on toilets` and `can you run scripts` are answered at once. If you ask which city or state leads and the data has no cities or states, the app says so.
+
+**Failed questions.** When the app can't answer, is slow, or you press **Not helpful**, it saves the question in `data/misses.db` on your computer so that it can be fixed. Emails, long numbers and keys are removed first. The app itself sends this file nowhere. Set `BHARAT_RECORD=0` to turn it off. [How questions become fixes](loop/README.md).
+
+**Updates.** `python3 update.py` tests the newest version on your computer and installs it only if the tests pass. `python3 update.py --undo` goes back. It is for folders that are not a git clone. With `"auto_update": true` in `config/settings.json`, the running app does this by itself, which is off by default.
+
 **Commands.** Type `/` to see them: `/compact` shortens a long chat, `/init` describes your workspace in `MEMORY.md`, `/undo` takes back the last turn's file edits, and `/top <topic>` ranks something. Add your own in `config/commands/*.md`.
 
 **Add a dataset.** Register for free on data.gov.in and copy your API key from My Account. Paste it in the Datasets tab, then add a resource ID such as `9ef84268-d588-465a-a308-a864a43d0070`. The tab loads up to 1,000 rows; use `--ingest` with `--max-rows` for more. The key is kept in `config/secrets.json`, which git ignores.
@@ -132,6 +139,19 @@ Added datasets are stored in `data/rag.db`, which is part of this repository, so
 ```
 
 Hooks and MCP servers run in the workspace folder, so use full paths for scripts kept elsewhere. Git tracks `config/settings.json`, so don't put passwords or tokens in it.
+
+## Put it online
+
+`python -m app.public` runs a website for anyone, on the port in `PORT` (8080 by default). It is a separate, smaller server, not the local app with a wider address:
+
+- It answers data questions and draws graphs from the tables. It has no model, so it says so when a question doesn't fit a table.
+- It never loads the agent or its tools, so visitors can't reach files, commands, settings or the model.
+- Chats stay in each visitor's browser. The server doesn't store them, and visitors can't see each other's.
+- Each visitor can ask 30 questions a minute.
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/raiaman42/bharat-data-agent)
+
+`render.yaml` sets it up on Render's free plan. The build runs the tests, so a commit that fails them doesn't replace the live site. A free site sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it.
 
 ## How it works
 
@@ -160,6 +180,9 @@ The app downloads GGUF versions of them by [second-state](https://huggingface.co
 | `app/quick.py` | Instant answers, read from the tables without the model |
 | `app/analyse.py` | Trends, shares, gaps, positions and links, worked out from the tables |
 | `app/plot.py` | Graphs, drawn from the tables |
+| `app/about.py` | What the data covers and what the app can do |
+| `app/misses.py` | The private list of failed questions |
+| `update.py`, `loop/` | Updates, and the check that each batch of fixes must pass |
 | `app/tools.py` | The tools and their limits |
 | `app/store.py` | Dataset tables, search index and read-only SQL |
 | `app/ingest.py` | data.gov.in downloads |
@@ -192,7 +215,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Some features are lightly tested.** Search, SQL, citations, parallel sub-agents, approvals and saving a file were tried with the real model. Undo, plan mode, `/compact`, hooks and MCP have only been tested with scripted replies. Adding a dataset from the interface and the 14B model have not been tested.
 - **Approved commands have your full rights.** `bash` is not sandboxed and is not limited to the workspace. Read each command before you allow it. A web page can contain text that tries to mislead the model, so take extra care after it opens one.
 - **llama.cpp is not checksum-verified.** It comes from its official GitHub release over HTTPS, but unlike the models, the file is not checked.
-- **One user, one computer.** It has no login and must not be exposed to a network.
+- **One user, one computer.** `start.py` has no login and must not be exposed to a network. For visitors, use the separate [public website](#put-it-online).
 - **Not all of Claude Code.** It has no editor or GitHub integration, plugins, image input or background tasks.
 
 ## Scope for improvement
@@ -207,7 +230,7 @@ Most useful first:
 6. **Safer commands.** Run `bash` in a container or sandbox.
 7. **More graphs and exports.** Plot shares, growth and two datasets together, and save graphs as images and results as CSV or Excel.
 8. **Join datasets.** Match state and district names across tables, so questions can combine them.
-9. **Automatic tests.** Run the test suite on macOS, Windows and Linux for every change, and verify the downloads of llama.cpp and the optional models.
+9. **Automatic tests.** Run the test suite, now run on macOS and Linux for every change, on Windows too, and verify the downloads of llama.cpp and the optional models.
 10. **An installer.** Package it so people can start it without Python or a terminal.
 
 ## Data and licences

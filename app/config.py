@@ -41,18 +41,25 @@ def settings():
         return {}
 
 
-def api_key():
-    if os.environ.get("DATA_GOV_IN_API_KEY"):
-        return os.environ["DATA_GOV_IN_API_KEY"]
+def kept():
+    """What is in config/secrets.json."""
     try:
-        return json.loads(SECRETS.read_text("utf-8")).get("api_key", "")
+        return json.loads(SECRETS.read_text("utf-8"))
     except (FileNotFoundError, ValueError):
-        return ""
+        return {}
+
+
+def api_key():
+    return os.environ.get("DATA_GOV_IN_API_KEY") or kept().get("api_key", "")
 
 
 def save_api_key(key):
+    save_secrets(api_key=key.strip())
+
+
+def save_secrets(**new):
     with _lock:
-        SECRETS.write_text(json.dumps({"api_key": key.strip()}), "utf-8")
+        SECRETS.write_text(json.dumps({**kept(), **new}), "utf-8")
         try:
             SECRETS.chmod(0o600)
         except OSError:

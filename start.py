@@ -22,7 +22,8 @@ from pathlib import Path
 if sys.version_info < (3, 9):
     sys.exit("Python 3.9 or newer is needed: https://www.python.org/downloads/")
 
-from app import agent, config, ingest, llm, mcp, quick, server, store  # noqa: E402
+import update  # noqa: E402
+from app import agent, config, ingest, llm, mcp, misses, quick, server, store  # noqa: E402
 
 RUNTIME = config.ROOT / "runtime"
 MODELS = config.ROOT / "models"
@@ -190,6 +191,7 @@ def boot(opts):
                 except (RuntimeError, ValueError) as e:
                     print(f"  Skipped {rid}: {e}")
         config.state.update(ready=True, stage="Ready")
+        update.works()
         print(f"\n  Ready: http://127.0.0.1:{config.PORT}   (Ctrl+C to stop)\n", flush=True)
         quick.tables()
         t = time.time()
@@ -204,6 +206,30 @@ def boot(opts):
         stage(f"Could not start: {type(e).__name__}: {e}")
 
 
+def look_after(web, again):
+    """Collect the public site's failed questions, and install approved updates when no chat is running."""
+    checked = 0
+    while True:
+        time.sleep(600)
+        try:
+            misses.collect()
+        except Exception as e:  # offline, asleep, or a site that moved
+            print(f"  Could not collect questions from the public site: {e}", flush=True)
+        if not config.settings().get("auto_update") or time.time() - checked < 3600 or agent.runs or not config.state["ready"]:
+            continue
+        checked = time.time()
+        try:
+            if update.automatic():
+                while agent.runs:
+                    time.sleep(5)
+                print("  A new version is installed. Restarting.", flush=True)
+                again.set()
+                web.shutdown()
+                return
+        except Exception as e:
+            print(f"  No update: {e}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--model", choices=CHAT, default="4b", help="0.6b is faster, 14b is better and needs 16 GB RAM")
@@ -212,13 +238,17 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     opts = ap.parse_args()
     RUNTIME.mkdir(exist_ok=True)
+    if update.check_start():
+        restart()
     store.init()
     try:
         web = server.serve()
     except OSError:
         sys.exit(f"Port {config.PORT} is in use. Is the app already running? Or set BHARAT_PORT to another number.")
     print("Bharat Data Agent")
+    again = threading.Event()
     threading.Thread(target=boot, args=(opts,), daemon=True).start()
+    threading.Thread(target=look_after, args=(web, again), daemon=True).start()
     if not opts.no_browser:
         webbrowser.open(f"http://127.0.0.1:{config.PORT}")
     try:
@@ -234,6 +264,16 @@ def main():
                 p.wait(3)
             except subprocess.TimeoutExpired:  # it finishes the current answer before it exits
                 p.kill()
+    if again.is_set():
+        web.server_close()
+        restart()
+
+
+def restart():
+    """Start again in the same process, so the new files are read."""
+    args = [a for a in sys.argv[1:] if a != "--no-browser"]
+    sys.stdout.flush()
+    os.execv(sys.executable, [sys.executable, str(config.ROOT / "start.py"), *args, "--no-browser"])
 
 
 if __name__ == "__main__":

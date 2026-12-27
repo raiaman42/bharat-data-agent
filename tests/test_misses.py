@@ -73,6 +73,38 @@ class T(unittest.TestCase):
         self.assertEqual(len(misses.export()), 1)
         self.assertNotIn("steps", json.dumps(misses.export()))
 
+    def test_collecting_from_the_public_site(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        seen = []
+
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                rows = [{"question": "rivers?", "reasons": ["refused"], "first": 1, "last": 2, "source": "mac", "status": "fixed"}, "junk", {"question": 5}]
+                self.send_response(302 if self.path.startswith("/moved") else 200)
+                self.send_header("Location", "/stolen")
+                self.end_headers()
+                self.wfile.write(json.dumps(rows).encode())
+
+            def log_message(self, *a):
+                pass
+        web = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        site = f"http://127.0.0.1:{web.server_port}"
+        with mock.patch.object(misses.config, "kept", return_value={}):
+            self.assertEqual(misses.collect(), 0)
+        with mock.patch.object(misses.config, "kept", return_value={"site": site, "site_token": "t" * 24}):
+            self.assertEqual((misses.collect(), misses.collect()), (1, 0))
+        row, = misses.export()
+        self.assertEqual((row["source"], row["status"]), ("site", "open"))
+        with mock.patch.object(misses.config, "kept", return_value={"site": site + "/moved", "site_token": "t" * 24}):
+            with self.assertRaises(OSError):
+                misses.collect()
+        self.assertNotIn("/stolen", [p for p, _ in seen])
+        web.shutdown()
+        web.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

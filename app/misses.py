@@ -9,6 +9,7 @@ import os
 import re
 import sqlite3
 import time
+import urllib.request
 from contextlib import closing
 from pathlib import Path
 
@@ -109,6 +110,25 @@ def merge(rows, add=False):
                         count, first, last, status, note, closed))
         db.execute("DELETE FROM misses WHERE key NOT IN (SELECT key FROM misses ORDER BY last DESC LIMIT ?)", (KEEP,))
     return n
+
+
+class _Stay(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):  # the owner's token must not follow a redirect to another site
+        return None
+
+
+def collect():
+    """Fetch the questions recorded on the public site, whose free disk is wiped often. Returns how many were new."""
+    s = config.kept()
+    site, token = s.get("site"), s.get("site_token")
+    if not site or not token:
+        return 0
+    req = urllib.request.Request(site + "/api/misses", headers={"Authorization": f"Bearer {token}", "User-Agent": "local-rag-app"})
+    with urllib.request.build_opener(_Stay).open(req, timeout=90) as r:  # a sleeping free site takes about a minute to wake
+        rows = json.loads(r.read(5_000_000))
+    good = [dict(x, source="site") for x in rows[:KEEP] if isinstance(x, dict) and isinstance(x.get("question"), str)
+            and isinstance(x.get("reasons"), list) and all(isinstance(x.get(k), (int, float)) for k in ("first", "last"))]
+    return merge(good)
 
 
 def export(since=0, status=None):
