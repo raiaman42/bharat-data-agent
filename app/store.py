@@ -75,14 +75,19 @@ def number(v):
     return s
 
 
-def add_dataset(meta, fields, records):
-    """Replace a dataset and its index in one transaction. fields: [(source id, label)]."""
+def shape(fields, records):
+    """(columns, rows) with clean column names and real numbers. fields: [(source id, label)]."""
     cols, used = [], set()
     for fid, label in fields:
         c = ident(label, used)
         used.add(c)
         cols.append({"key": fid, "name": c, "label": re.sub(r"_x[0-9a-fA-F]{4}_", " ", str(label))})
-    rows = [[number(r.get(c["key"])) for c in cols] for r in records]
+    return cols, [[number(r.get(c["key"])) for c in cols] for r in records]
+
+
+def add_dataset(meta, fields, records):
+    """Replace a dataset and its index in one transaction."""
+    cols, rows = shape(fields, records)
     title = meta["title"]
     chunks = [f"Dataset: {title}. Published by {meta['org']}. {meta['description']} "
               f"Columns: {', '.join(c['label'] for c in cols)}."]

@@ -4,6 +4,7 @@ The rule that keeps this safe: every meaningful word of the question must be acc
 a column, a value or a year). If a word is left over, or two readings are equally good, there is no instant answer
 and the model takes the question.
 """
+import contextvars
 import re
 from collections import defaultdict
 
@@ -44,6 +45,7 @@ PLAIN = {"other", "others", "local", "faq"}  # values too vague to be what someo
 FREE = {"total", "annual"}  # these mark the headline column among similar ones
 YEAR = re.compile(r"\b((?:19|20)\d\d)(?:\s*[-\u2013/]\s*((?:19|20)?\d\d)\b)?")
 _cache = {}
+scope = contextvars.ContextVar("tables", default=None)  # the public site narrows a question to a few tables
 
 
 def years(text):
@@ -70,8 +72,11 @@ def words(text):
 class Table:
     def __init__(self, d):
         self.d, self.name = d, d["table_name"]
-        cols, self.rows, _ = store.query(f'SELECT * FROM "{self.name}"', 100_000)
-        self.totals = store.query(f'SELECT * FROM "{self.name}_totals"', 100)[1] if d["totals"] else []
+        if "data" in d:  # already in memory, not in the database
+            self.rows, self.totals = d["data"]
+        else:
+            self.rows = store.query(f'SELECT * FROM "{self.name}"', 100_000)[1]
+            self.totals = store.query(f'SELECT * FROM "{self.name}_totals"', 100)[1] if d["totals"] else []
         self.labels = [re.sub(r"\s*\(Col[^)]*\)", "", c["label"]) for c in d["columns"]]
         self.title, self.title_years = set(words(d["title"])), years(d["title"])
         if {"real", "time"} <= self.title or "current" in self.title:
@@ -110,6 +115,8 @@ class Table:
 
 
 def tables():
+    if scope.get() is not None:
+        return scope.get()
     ds = store.datasets()
     for d in ds:
         key = (d["id"], d["fetched_at"], d["rows"])

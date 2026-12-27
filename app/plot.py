@@ -5,7 +5,7 @@ A graph is a ```chart block holding JSON, which the page draws. "Plot this data"
 import json
 import re
 
-from . import analyse, quick, store
+from . import analyse, quick
 from .quick import NOT_SUMMED, label_of, name
 
 PLOT = re.compile(r"\b(plot(ted|ting)?|graph(s|ically|ed)?|charts?|visuali[sz]\w*|diagram|histogram|infographic|draw)\b", re.I)
@@ -236,7 +236,7 @@ def from_answer(last, kind):
     time = all(quick.years(v) for v in x)
     c = {"kind": "line" if time and kind != "bar" else "bar", "x": x[:POINTS if time else 40], "y": head[i], "xname": head[0] or "Item",
          "series": [{"name": head[i], "y": y[:POINTS if time else 40]}], "title": f"{head[i]} by {head[0] or 'item'}"}
-    ds = [d for s in last.get("sources") or [] for d in store.datasets() if d["title"] == s.get("title")][:1]
+    ds = [d for s in last.get("sources") or [] for d in [t.d for t in quick.tables()] if d["title"] == s.get("title")][:1]
     tail = f"\n\nDrawn from the table in the previous answer.{' Source: ' + ds[0]['title'] + ' [1]' if ds else ''}"
     return block(c) + tail, ds
 

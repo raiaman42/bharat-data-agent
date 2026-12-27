@@ -1,0 +1,43 @@
+# Downloads the public site's larger set of datasets with the owner's data.gov.in key, which is the secret DATA_GOV_IN_API_KEY.
+# The result goes to the branch "library-data", so it can be tested before it reaches the site.
+name: Download datasets
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: Stop downloading after this many minutes
+        default: "240"
+permissions:
+  contents: write
+concurrency: library
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/cache/restore@v4
+        with:
+          path: work
+          key: library-${{ github.run_id }}
+          restore-keys: library-
+      - run: python scripts/build_library.py --work work --minutes "$MINUTES"
+        env:
+          DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
+          MINUTES: ${{ inputs.minutes }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: work
+          key: library-${{ github.run_id }}
+      - name: Put the result on its own branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B library-data
+          git add -f data/library.db
+          git commit -m "Update the library of datasets [skip render]"
+          git push -f origin library-data

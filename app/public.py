@@ -19,7 +19,7 @@ import urllib.parse
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import analyse, config, plot, quick, store
+from . import analyse, config, library, plot, quick, store
 
 try:  # both are optional here
     from . import about
@@ -31,6 +31,7 @@ except ImportError:
     misses = None
 
 MAX_BODY = 120_000
+MAX_DATASET = 3_000_000  # a dataset that a visitor loads with their own key
 MAX_QUESTION = 500
 HISTORY = 6        # earlier messages the browser may send along, so that "plot this data" works
 PER_MINUTE = 30    # questions from one address
@@ -40,11 +41,15 @@ MAX_CONNECTIONS = 200
 
 SORRY = ("I can't answer that from the data here. This site reads its answers straight from its tables of Indian government "
          "data, so it needs a question that matches one of them. Open **Datasets** to see what there is, or try:\n\n")
+NEAR = "I can't answer that exactly. These datasets come closest:\n\n"
+NEAR_TIP = ("\n\nTo see one, type `Show the data:` and its title. To look through all of data.gov.in, open **Datasets**.")
 NO_CAUSE = "\n\nThese figures show what happened. They do not say why."
 
-PAGE = (config.ROOT / "app" / "static" / "index.html").read_text("utf-8").replace("<body>", '<body class="public">', 1).encode()
+# The page may also call data.gov.in, so that a visitor's key goes there straight from their browser and never to this site.
+PAGE = (config.ROOT / "app" / "static" / "index.html").read_text("utf-8").replace("<body>", '<body class="public">', 1).replace(
+    "connect-src 'self'", "connect-src 'self' https://api.data.gov.in", 1).encode()
 _script = re.findall(rb"<script>(.*?)</script>", PAGE, re.S)
-CSP = ("default-src 'none'; connect-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+CSP = ("default-src 'none'; connect-src 'self' https://api.data.gov.in; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
        "frame-ancestors 'none'; script-src " + " ".join(
            f"'sha256-{base64.b64encode(hashlib.sha256(s).digest()).decode()}'" for s in _script))
 
@@ -69,13 +74,14 @@ class Limit:
             return used <= self.n
 
 
-one, everyone = Limit(PER_MINUTE), Limit(ALL_PER_MINUTE)
+one, everyone, uploads = Limit(PER_MINUTE), Limit(ALL_PER_MINUTE), Limit(12)
+own = library.Own()
 
 
 class Refused(Exception):
-    def __init__(self, code, text):
+    def __init__(self, code, text, **more):
         super().__init__(text)
-        self.code = code
+        self.code, self.more = code, more
 
 
 def history(raw):
@@ -94,18 +100,47 @@ def history(raw):
 def standalone(text):
     """(markdown, datasets) for a question that needs no earlier message, or None. The data never changes while the site runs."""
     hit = quick.answer(text)
-    hit = (hit[0], [hit[1]]) if hit else analyse.answer(text)
-    if not hit:
-        hit = analyse.brief(text)
-        if hit:
-            hit = ("**Closest figures in the data**\n\n" + hit[0] + NO_CAUSE, hit[1])
-    return hit
+    return (hit[0], [hit[1]]) if hit else analyse.answer(text)
 
 
-def answer(text, earlier=()):
-    """Returns (markdown, [sources], answered)."""
+@functools.lru_cache(maxsize=500)
+def closest(text):
+    """The nearest figures for a "why" question."""
+    hit = analyse.brief(text)
+    return ("**Closest figures in the data**\n\n" + hit[0] + NO_CAUSE, hit[1]) if hit else None
+
+
+def named(title, mine):
+    """The table with this title: the visitor's own, one of the main ones, or one from the library."""
+    return next((t for t in [*mine, *quick.tables()] if t.d["title"] == title), None) or library.by_title(title)
+
+
+def from_main(text, messages, mine):
+    """An answer from the main tables. Tables used earlier in the chat join them, so that "plot this data" finds them."""
+    main = quick.tables()
+    used = {s["title"] for m in messages for s in m.get("sources") or []} - {t.d["title"] for t in main}
+    token = quick.scope.set([*main, *filter(None, (named(x, mine) for x in sorted(used)[:4]))])
+    try:
+        hit = plot.answer(text, messages)
+    finally:
+        quick.scope.reset(token)
+    return hit or (about and about.answer(text, messages)) or standalone(text)
+
+
+def answer(text, earlier=(), mine=()):
+    """Returns (markdown, [sources], answered). mine: tables this visitor loaded."""
     messages = [*earlier, {"role": "user", "content": text}]
-    hit = plot.answer(text, messages) or (about and about.answer(text, messages)) or standalone(text)
+    wanted = library.SHOW.match(text)
+    t = named(wanted[1], mine) if wanted else None
+    hit = library.show(t) if t else library.exact(text, messages, list(mine)) if mine else None
+    if not hit:
+        hit = from_main(text, messages, mine)
+        if not hit or not hit[1] or (misses and misses.reasons_for(hit[0])):  # nothing, or only a reason why not
+            hit = library.answer(text, messages) or hit or closest(text)
+    if not hit or hit[0].startswith(plot.sorry()):
+        near = library.find(text)[1]
+        if near:
+            return NEAR + "\n".join(f"- {x}" for x in near) + NEAR_TIP, [], False
     if not hit:
         return SORRY + "\n".join(f"- {q}" for q in starters()), [], False
     body, ds = hit
@@ -164,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refused(404, "Not found")
             fn(self, body)
         except Refused as e:
-            self.reply({"error": str(e)}, e.code)
+            self.reply({"error": str(e), **e.more}, e.code)
         except OSError:  # the visitor went away
             self.close_connection = True
         except Exception as e:  # details go to the owner's log, not to the visitor
@@ -173,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def body(self):
         size = self.headers.get("Content-Length") or ""
-        if not size.isdecimal() or int(size) > MAX_BODY:
+        if not size.isdecimal() or int(size) > (MAX_DATASET if self.path == "/api/own" else MAX_BODY):
             self.close_connection = True
             # Closing with unread data can cut the connection before the visitor sees the reason, so read a little of it away.
             left = min(int(size), 10 * MAX_BODY) if size.isdecimal() else 0
@@ -209,12 +244,45 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(PAGE, kind="text/html")
 
     def health(self, q):
-        self.reply({"ok": True, "datasets": len(store.datasets()), "version": os.environ.get("RENDER_GIT_COMMIT", "")[:7]})
+        self.reply({"ok": True, "datasets": len(store.datasets()) + library.count(), "version": os.environ.get("RENDER_GIT_COMMIT", "")[:7]})
 
     def status(self, q):
         keys = ("id", "title", "org", "rows", "total", "url", "fetched_at")
-        self.reply({"ready": True, "public": True, "examples": starters(), "commands": [],
+        self.reply({"ready": True, "public": True, "examples": starters(), "commands": [], "library": library.count(),
                     "datasets": [{k: d[k] for k in keys} for d in store.datasets()]})
+
+    def library(self, q):
+        self.limit()
+        self.reply({"titles": library.search(q.get("q", "")[:200])})
+
+    def visitor_id(self, body):
+        """A long random name that the browser made up for itself. It only keeps one visitor's datasets apart from another's."""
+        if not re.fullmatch(r"[0-9a-f]{32}", str(body.get("me"))):
+            raise Refused(400, "That request was not valid.")
+        return body["me"]
+
+    def add_own(self, body):
+        """A dataset that the visitor's browser downloaded from data.gov.in. The key stays in the browser."""
+        if not uploads.ok(self.visitor()):
+            raise Refused(429, "That is a lot of datasets in one minute. Please wait a little.")
+        me, rid, title = self.visitor_id(body), str(body.get("id")), str(body.get("title") or "").strip()[:400]
+        fields, records, total = body.get("fields"), body.get("records"), body.get("total")
+        if not re.fullmatch(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", rid) or not title or not isinstance(total, int) or not (
+                isinstance(fields, list) and all(isinstance(f, list) and len(f) == 2 and isinstance(f[0], str) for f in fields)
+                and isinstance(records, list) and all(isinstance(r, dict) for r in records)):
+            raise Refused(400, "That dataset could not be read.")
+        plain = [{k: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None if v is None else str(v)[:library.MAX_TEXT]
+                  for k, v in r.items()} for r in records[:library.MAX_ROWS]]
+        if not _work.acquire(timeout=WAIT):
+            raise Refused(503, "The site is busy. Please try again in a minute.")
+        try:
+            d = library.make(rid, title, str(body.get("org") or "")[:200], fields, plain, max(0, min(total, 10**9)), str(body.get("updated") or "")[:30])
+            own.add(me, d, int(self.headers["Content-Length"]))
+        except ValueError as e:
+            raise Refused(400, str(e))
+        finally:
+            _work.release()
+        self.reply({"id": rid, "title": d["title"], "rows": d["rows"], "total": d["total"]})
 
     def chat(self, body):
         self.limit()
@@ -223,10 +291,15 @@ class Handler(BaseHTTPRequestHandler):
             raise Refused(400, "The message is empty.")
         if len(text) > MAX_QUESTION:
             raise Refused(400, f"Please keep a question under {MAX_QUESTION} characters.")
+        mine, ids = [], [str(i) for i in body["own"][:own.each]] if isinstance(body.get("own"), list) else []
+        if ids:
+            mine, gone = own.get(self.visitor_id(body), ids)
+            if gone:  # the server restarted, so the browser has to send them again
+                raise Refused(409, "Your own datasets have to be loaded again.", reload=gone)
         if not _work.acquire(timeout=WAIT):
             raise Refused(503, "The site is busy. Please try again in a minute.")
         try:
-            md, sources, answered = answer(text, history(body.get("messages")))
+            md, sources, answered = answer(text, history(body.get("messages")), mine)
         finally:
             _work.release()
         if not answered:
@@ -254,8 +327,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(misses.export(since=float(since) if re.fullmatch(r"\d{1,12}(\.\d{1,6})?", since) else 0))
 
 
-GET = {"/": Handler.page, "/healthz": Handler.health, "/api/status": Handler.status, "/api/misses": Handler.read_misses}
-POST = {"/api/chat": Handler.chat, "/api/feedback": Handler.feedback}
+GET = {"/": Handler.page, "/healthz": Handler.health, "/api/status": Handler.status, "/api/library": Handler.library, "/api/misses": Handler.read_misses}
+POST = {"/api/chat": Handler.chat, "/api/feedback": Handler.feedback, "/api/own": Handler.add_own}
 
 
 class Server(ThreadingHTTPServer):
@@ -272,7 +345,7 @@ def main():
     if misses:
         kept = misses.keep_copies()
         print("Failed questions are copied to the private repository" if kept else "Failed questions stay on this server only", flush=True)
-    print(f"Public site on port {port}, {len(fixed)} datasets", flush=True)
+    print(f"Public site on port {port}, {len(fixed)} datasets and {library.count()} in the library", flush=True)
     Server(("0.0.0.0", port), Handler).serve_forever()
 
 

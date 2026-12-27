@@ -44,8 +44,9 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 #stage{padding:9px 16px;background:var(--goldbg);color:var(--gold);font-size:14px}
 #scroll{flex:1;overflow:auto;padding:24px 20px}
 .thread{max-width:780px;margin:0 auto}
+body:not(.public) :is(#findForm,#found,#keyForget){display:none}
 /* The public website: no files, commands, memory or model. */
-.public :is(#t-files,#t-memory,#t-failed,#dsForm,#keyForm,#siteForm,#mode,#undo,#todos,#agents,#todos+h2,.ph+h2){display:none}
+.public :is(#t-files,#t-memory,#t-failed,#siteForm,#mode,#undo,#todos,#agents,#todos+h2,.ph+h2){display:none}
 .empty{padding-top:7vh}.empty h2{font-size:27px;line-height:1.25;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}.empty p{max-width:58ch;color:var(--mute);margin:0 0 20px}
 .ex{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.ex button{background:var(--card);text-align:left;padding:12px 14px;overflow-wrap:anywhere}
 .user{background:var(--tint);border-radius:12px 12px 3px 12px;padding:10px 15px;margin:22px 0 16px auto;max-width:85%;width:fit-content;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -107,9 +108,11 @@ dialog{width:min(860px,94vw);max-height:86vh;border:1px solid var(--line);border
   </div>
   <div role="tabpanel" id="p-chats" aria-labelledby="t-chats"></div>
   <div role="tabpanel" id="p-data" aria-labelledby="t-data" hidden>
+    <form class="box" id="findForm" role="search"><label for="find">Find a dataset</label><div class="inline"><input id="find" type="search" required maxlength="150" autocomplete="off" placeholder="For example: milk production"><button>Search</button></div><div class="small" id="findMsg" role="status"></div></form>
+    <form class="box" id="keyForm"><label for="key">data.gov.in API key</label><div class="inline"><input id="key" type="password" required autocomplete="off"><button>Save</button></div><div class="small" id="keyMsg" role="status"></div><button type="button" id="keyForget" hidden>Forget my key</button></form>
     <form class="box" id="dsForm"><label for="rid">Add a dataset by resource ID</label><div class="inline"><input id="rid" required autocomplete="off" spellcheck="false" placeholder="UUID from data.gov.in"><button>Add</button></div><div class="small" id="dsMsg" role="status"></div></form>
-    <form class="box" id="keyForm"><label for="key">data.gov.in API key</label><div class="inline"><input id="key" type="password" required autocomplete="off"><button>Save</button></div><div class="small" id="keyMsg" role="status"></div></form>
     <form class="box" id="siteForm"><label for="site">Your public site, to collect questions it could not answer</label><input id="site" type="url" required autocomplete="off" placeholder="https://"><label for="siteTok">Owner token (BHARAT_OWNER_TOKEN)</label><div class="inline"><input id="siteTok" type="password" required autocomplete="off"><button>Connect</button></div><div class="small" id="siteMsg" role="status"></div></form>
+    <div id="found"></div>
     <div id="dsList"></div>
   </div>
   <div role="tabpanel" id="p-files" aria-labelledby="t-files" hidden><div class="small" id="ws"></div><div id="fileList"></div></div>
@@ -226,6 +229,19 @@ const own={key:"bharat-chats",all(){try{const l=JSON.parse(localStorage.getItem(
   get(id){return this.all().find(c=>c.id===id)},
   add(id,title,...ms){const l=this.all(),c=l.find(c=>c.id===id)||{id,title,messages:[]};c.messages=[...c.messages,...ms].slice(-60);this.put([c,...l.filter(x=>x!==c)])},
   api(id,method){if(method==="DELETE"){this.put(this.all().filter(c=>c.id!==id));return{ok:true}}if(!id)return this.all();const c=this.get(id);if(!c)throw Error("That chat is no longer in this browser.");return c}};
+/* A visitor's own key and datasets. The key stays in this browser and goes only to data.gov.in. This site gets the rows, not the key. */
+const GOV="https://api.data.gov.in/",ID=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const mine={get(k,d){try{return JSON.parse(localStorage.getItem("bharat-"+k))??d}catch(_){return d}},put(k,v){try{v==null?localStorage.removeItem("bharat-"+k):localStorage.setItem("bharat-"+k,JSON.stringify(v))}catch(_){toast("This browser does not keep data for this site.")}},
+  me(){let m=this.get("me");if(!/^[0-9a-f]{32}$/.test(m)){m=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");this.put("me",m)}return m},
+  key(){return this.get("key","")},sets(){const l=this.get("sets",[]);return Array.isArray(l)?l.filter(d=>d&&ID.test(d.id)):[]}};
+async function gov(path,q){let r;try{r=await fetch(GOV+path+"?"+new URLSearchParams({format:"json",...q}),{credentials:"omit",referrerPolicy:"no-referrer"})}catch(_){throw Error("data.gov.in did not answer. Please try again.")}
+  if(r.status===401||r.status===403)throw Error("data.gov.in refused this key. Check it in My Account on data.gov.in.");if(r.status===429)throw Error("This key has reached data.gov.in\u2019s limit for now. Please try again later.");
+  let j;try{j=await r.json()}catch(_){}if(!r.ok||!j)throw Error("data.gov.in answered with an error ("+r.status+"). Please try again.");if(j.error)throw Error("data.gov.in says: "+String(j.error).slice(0,150));return j}
+async function loadOwn(id,say){const key=mine.key();if(!key)throw Error("Add your data.gov.in key below first. It is free.");let rows=[],first=null,total=0;
+  for(let i=0;i<100;i++){const p=await gov("resource/"+id,{"api-key":key,offset:rows.length,limit:Math.min(500,1000-rows.length)}),got=Array.isArray(p.records)?p.records:[];first=first||p;total=+p.total||0;rows.push(...got);say("Loading "+fmt(rows.length)+" of "+fmt(Math.min(total,1000))+" rows.");if(!got.length||rows.length>=Math.min(total,1000))break}
+  if(!rows.length)throw Error("That dataset has no rows on data.gov.in.");
+  const r=await api("/api/own","POST",{me:mine.me(),id,title:str(first.title)||id,org:[].concat(first.org||[]).join(", "),updated:str(first.updated_date),total:Math.max(total,rows.length),fields:(first.field||[]).map(f=>[str(f.id),str(f.name||f.id)]),records:rows});
+  mine.put("sets",[{id,title:r.title,rows:r.rows,total:r.total},...mine.sets().filter(d=>d.id!==id)].slice(0,6));return r}
 async function api(url,method,body){if(PUB&&url.startsWith("/api/sessions"))return own.api(url.split("/")[3],method);
   const o={method:method||"GET"};if(o.method!=="GET"){o.headers=HD;if(body!==undefined)o.body=JSON.stringify(body)}
   const r=await fetch(url,o);let j=null;try{j=await r.json()}catch(_){}
@@ -327,7 +343,8 @@ async function send(text){text=text.trim();if(!text)return;if(!ready)return toas
   const r=run={sid,turn,view,title:sid?$("title").textContent:text.slice(0,60),ctl:new AbortController(),stopped:false};if(!sid)$("title").textContent=r.title;sync();let done=false,said="";
   const past=PUB&&r.sid?(own.get(r.sid)||{messages:[]}).messages.slice(-6):[];while(past.length&&JSON.stringify(past).length>60000)past.shift();
   const on=e=>{if(e.type==="session"){const mine=view===r.view;r.sid=e.id;if(e.title)r.title=e.title;if(mine){sid=e.id;$("title").textContent=r.title}tried(loadSessions())}else if(e.type==="done")done=true;else try{if(e.type==="token")said+=str(e.text);turn.on(e)}catch(x){console.error(x)}};
-  try{const res=await fetch("/api/chat",{method:"POST",headers:HD,body:JSON.stringify(PUB?{message:text,messages:past}:{session_id:sid,message:text,mode:$("mode").value}),signal:r.ctl.signal});
+  try{const ask=()=>fetch("/api/chat",{method:"POST",headers:HD,body:JSON.stringify(PUB?{message:text,messages:past,...(mine.sets().length?{me:mine.me(),own:mine.sets().map(d=>d.id)}:{})}:{session_id:sid,message:text,mode:$("mode").value}),signal:r.ctl.signal});let res=await ask();
+    if(PUB&&res.status===409){const lost=(await res.json()).reload||[];for(const id of lost)try{await loadOwn(id,()=>{})}catch(x){mine.put("sets",mine.sets().filter(d=>d.id!==id));toast("One of your datasets could not be loaded again: "+x.message)}res=await ask()}
     if(!res.ok){let j;try{j=await res.json()}catch(_){}throw Error(j&&j.error||"The server returned status "+res.status)}
     const rd=res.body.getReader(),dec=new TextDecoder(),p=sseParser(on);for(;;){const{value,done:d}=await rd.read();if(d)break;p.push(dec.decode(value,{stream:true}));if(done)break}
     if(!done){p.push(dec.decode());p.end();if(!done&&!r.stopped)turn.on({type:"error",message:"The connection closed before the reply finished."})}else rd.cancel().catch(()=>{})
@@ -365,8 +382,18 @@ $("menuBtn").onclick=()=>sideOpen(true);$("scrim").onclick=()=>sideOpen(false);$
 const TABS=PUB?["chats","data"]:["chats","data","files","memory","failed"];
 function tab(n){for(const t of TABS){const on=t===n;$("t-"+t).setAttribute("aria-selected",on);$("t-"+t).tabIndex=on?0:-1;$("p-"+t).hidden=!on}if(n==="files")tried(loadFiles());if(n==="memory")tried(loadMemory());if(n==="failed")tried(loadFailed())}
 TABS.forEach((t,i)=>{$("t-"+t).onclick=()=>tab(t);$("t-"+t).onkeydown=e=>{const d=e.key==="ArrowRight"?1:e.key==="ArrowLeft"?TABS.length-1:0;if(d){const n=TABS[(i+d)%TABS.length];tab(n);$("t-"+n).focus()}}});
-function drawDatasets(){const l=status.datasets||[];$("keyMsg").textContent=status.has_key?"A key is saved. Enter another to replace it.":"No key saved.";
-  $("dsList").replaceChildren(...(l.length?l.map(d=>{const u=safeUrl(d.url),b=h("button",{"aria-label":"Remove "+d.title},"Remove");armed(b,"Confirm remove",()=>tried(api("/api/datasets/"+encodeURIComponent(d.id),"DELETE").then(refresh)));
+const showBtn=t=>h("button",{"aria-label":"Show "+t,onclick:()=>{sideOpen(false);send("Show the data: "+t)}},"Show");
+function loadBtn(id,title,msg){const b=h("button",{"aria-label":"Load "+title,onclick:async()=>{b.disabled=true;try{const r=await loadOwn(id,t=>msg.textContent=t);msg.textContent="Loaded "+r.title+" ("+fmt(r.rows)+" rows). You can ask about it now.";drawDatasets()}catch(x){msg.textContent=x.message;if(!mine.key())$("key").focus()}b.disabled=false}},"Load");return b}
+function drawOwn(){const l=mine.sets(),k=!!mine.key();$("keyMsg").replaceChildren(k?"Your key is saved in this browser only. It goes to data.gov.in, never to this site.":"Load any dataset from data.gov.in with your own free key. It stays in this browser and is never sent to this site. ",k?"":h("a",{href:"https://www.data.gov.in/",target:"_blank",rel:"noopener noreferrer"},"Get a key"));$("keyForget").hidden=!k;
+  return l.length?[h("h3",{class:"day"},"Loaded by you"),...l.map(d=>{const b=h("button",{"aria-label":"Remove "+d.title},"Remove");armed(b,"Confirm remove",()=>{mine.put("sets",mine.sets().filter(x=>x.id!==d.id));drawDatasets()});return h("div",{class:"ds"},h("b",{},d.title),h("div",{class:"small"},fmt(d.rows)+" of "+fmt(d.total)+" rows. Only you can see it."),showBtn(d.title)," ",b)}),h("h3",{class:"day"},"On this site")]:[]}
+$("keyForget").onclick=()=>{mine.put("key",null);drawDatasets()};
+$("findForm").onsubmit=async e=>{e.preventDefault();const q=$("find").value.trim(),msg=$("findMsg"),b=e.target.querySelector("button");b.disabled=true;msg.textContent="Searching.";
+  const [here,there]=await Promise.allSettled([api("/api/library?q="+encodeURIComponent(q)),gov("lists",{"filters[active]":"1","filters[source]":"data.gov.in","filters[title]":q,limit:25})]);
+  const a=here.value?here.value.titles:[],have=new Set(a),g=there.value?(there.value.records||[]).filter(r=>ID.test(r.index_name)&&!have.has(r.title)):[];
+  msg.textContent=a.length||g.length?"":there.reason?there.reason.message:"Nothing found. Try fewer words.";
+  $("found").replaceChildren(...(a.length?[h("h3",{class:"day"},"Ready on this site"),...a.slice(0,12).map(t=>h("div",{class:"ds"},h("b",{},t),showBtn(t)))]:[]),...(g.length?[h("h3",{class:"day"},"On data.gov.in, "+fmt(there.value.total)+" results"),...g.map(r=>{const m=h("div",{class:"small",role:"status"});return h("div",{class:"ds"},h("b",{},str(r.title)),h("div",{class:"small"},[].concat(r.org||[]).join(", ")),loadBtn(r.index_name,str(r.title),m),m)})]:[]));b.disabled=false};
+function drawDatasets(){const l=status.datasets||[],top=PUB?drawOwn():[];if(PUB&&status.library)top.push(h("p",{class:"small"},fmt(status.library)+" more datasets are ready on this site. Use the search above to find them."));if(!PUB)$("keyMsg").textContent=status.has_key?"A key is saved. Enter another to replace it.":"No key saved.";
+  $("dsList").replaceChildren(...top,...(l.length?l.map(d=>{const u=safeUrl(d.url),b=h("button",{"aria-label":"Remove "+d.title},"Remove");armed(b,"Confirm remove",()=>tried(api("/api/datasets/"+encodeURIComponent(d.id),"DELETE").then(refresh)));
     const when=d.fetched_at?new Date(typeof d.fetched_at==="number"&&d.fetched_at<1e12?d.fetched_at*1000:d.fetched_at):null;
     return h("div",{class:"ds"},h("b",{},u?h("a",{href:u,target:"_blank",rel:"noopener noreferrer"},d.title):d.title),h("div",{class:"small"},d.org||""),h("div",{class:"small"},fmt(d.rows)+(d.total!=null?" of "+fmt(d.total):"")+" rows"+(when&&!isNaN(when)?", fetched "+when.toLocaleDateString("en-IN",{dateStyle:"medium"}):"")),PUB?null:b)}):[h("div",{class:"small"},"No datasets loaded.")]))}
 async function loadFiles(){const l=await api("/api/files");$("fileList").replaceChildren(...(l.length?l.map(f=>h("div",{class:"row"},h("button",{title:f.path,onclick:()=>tried(api("/api/file?path="+encodeURIComponent(f.path)).then(r=>dialog(r.path,h("pre",{},str(r.content)))))},f.path),h("span",{class:"small"},size(f.size)))):[h("div",{class:"small"},"The workspace is empty.")]))}
@@ -380,8 +407,9 @@ async function loadFailed(){const l=await api("/api/misses"),days=new Map();
 async function loadMemory(){$("mem").value=(await api("/api/memory")).content||""}
 $("memSave").onclick=()=>tried(api("/api/memory","POST",{content:$("mem").value}).then(()=>toast("Memory saved.")));
 $("dsForm").onsubmit=async e=>{e.preventDefault();const id=$("rid").value.trim(),b=e.target.querySelector("button");if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)){$("dsMsg").textContent="Enter a resource ID such as 12345678-1234-1234-1234-123456789abc.";return}
+  if(PUB){b.disabled=true;try{const r=await loadOwn(id.toLowerCase(),t=>$("dsMsg").textContent=t);$("dsMsg").textContent="Loaded "+r.title+" ("+fmt(r.rows)+" rows). You can ask about it now.";$("rid").value="";drawDatasets()}catch(x){$("dsMsg").textContent=x.message}b.disabled=false;return}
   b.disabled=true;$("dsMsg").textContent="Downloading and indexing. This can take a minute.";try{const r=await api("/api/datasets","POST",{resource_id:id});$("dsMsg").textContent="Added "+r.title+" ("+fmt(r.rows)+" rows).";$("rid").value="";await refresh()}catch(x){$("dsMsg").textContent=x.message}b.disabled=false};
-$("keyForm").onsubmit=async e=>{e.preventDefault();const k=$("key").value.trim();$("key").value="";try{await api("/api/settings","POST",{api_key:k});await refresh();$("keyMsg").textContent="Key saved."}catch(x){$("keyMsg").textContent=x.message}};
+$("keyForm").onsubmit=async e=>{e.preventDefault();const k=$("key").value.trim();$("key").value="";if(PUB){mine.put("key",k);drawDatasets();return}try{await api("/api/settings","POST",{api_key:k});await refresh();$("keyMsg").textContent="Key saved."}catch(x){$("keyMsg").textContent=x.message}};
 $("siteForm").onsubmit=async e=>{e.preventDefault();$("siteMsg").textContent="Connecting. A sleeping site takes about a minute to wake.";try{const r=await api("/api/settings","POST",{site:$("site").value,site_token:$("siteTok").value});$("siteTok").value="";$("siteMsg").textContent="Connected. New questions collected: "+r.new+"."}catch(x){$("siteMsg").textContent=x.message}};
 async function refresh(){try{status=await api("/api/status")}catch(_){return}drawDatasets();drawEmpty()}
 async function poll(){let wait=true;try{status=await api("/api/status");$("stage").textContent=status.ready?"":(status.stage||"Starting");
