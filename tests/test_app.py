@@ -11,6 +11,7 @@ from pathlib import Path
 
 os.environ["BHARAT_WORKSPACE"] = tempfile.mkdtemp()
 os.environ["BHARAT_PORT"] = "8790"
+os.environ["BHARAT_RECORD"] = "0"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import agent, config, ingest, llm, mcp, server, store, tools  # noqa: E402
 

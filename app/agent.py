@@ -5,7 +5,7 @@ import threading
 import time
 import uuid
 
-from . import analyse, config, llm, mcp, plot, quick, store, tools
+from . import about, analyse, config, llm, mcp, misses, plot, quick, store, tools
 
 MAIN = """You are Bharat Data Agent, running fully on the user's computer. You answer questions about Indian \
 government open data from data.gov.in and do file and command work in the workspace folder.
@@ -76,6 +76,8 @@ def sessions():
     return sorted(out, key=lambda d: -d["updated"])
 
 
+# Small models often say this although the tools are there.
+CLAIMS_NOT = re.compile(r"\bI(?:'m| am)? (?:cannot|can.?t|can not|unable to|not able to)\b[^.\n]{0,40}\b(?:execut\w+|run|plot|draw)\b", re.I)
 NUMBER = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
 
 
@@ -217,7 +219,7 @@ class Run:
         if agent == "main" and self.mode != "plan":
             specs += mcp.specs()
         allowed = [s["function"]["name"] for s in specs]
-        last, checked, used = None, False, set()
+        last, checked, reminded, used = None, False, False, set()
         ranking = SQL_HINT in (msgs[-1].get("content") or "")
         # Earlier messages count too: a follow-up may repeat figures from them.
         evidence = [str(m.get("content") or "") for m in msgs if m["role"] != "system"] if any(
@@ -255,6 +257,14 @@ class Run:
                     msgs.append({"role": "user", "content": "[App check] You have only seen a few rows, so that answer "
                                  "may be wrong. Run query_data over the whole table with ORDER BY or an aggregate, "
                                  "then give the full corrected answer."})
+                    continue
+                if "bash" in names and not used & {"bash"} and not reminded and not final and CLAIMS_NOT.search(m["content"]):
+                    reminded = True
+                    self.emit("message_end", agent=agent)
+                    self.emit("notice", text="Checking again: the app can run commands")
+                    msgs.append({"role": "user", "content": "[App check] That is not right. You can write files with write_file and run "
+                                 "commands with bash; the app asks the user first. Do the job now with those tools. If the user only "
+                                 "asked whether you can, answer yes. For a graph of the data, tell the user to say plot and name it."})
                     continue
                 bad = unsupported(m["content"], "\n".join(evidence)) if evidence else []
                 if bad and not checked and not final:
@@ -388,6 +398,9 @@ def instant(run, text):
         drawn = plot.answer(text, run.session.messages)
         if drawn:
             return show(run, *drawn)
+        known = about.answer(text, run.session.messages)
+        if known:
+            return show(run, *known)
         hit = quick.answer(text)
         hit = (hit[0], [hit[1]]) if hit else analyse.answer(text)
         if not hit:
@@ -462,7 +475,7 @@ def turn(session, text, mode, send):
     run = Run(session, mode, send)
     if runs.setdefault(session.id, run) is not run:
         raise RuntimeError("This chat is still answering.")
-    answer = ""
+    answer, began = "", time.time()
     base = len(session.history)
     try:
         if session.title == "New chat":
@@ -504,7 +517,21 @@ def turn(session, text, mode, send):
         session.messages.append({"role": "assistant", "content": answer, "sources": run.sources, "steps": run.steps})
         session.save()
         runs.pop(session.id, None)
+        note_miss(run, text, answer, time.time() - began)
         run.emit("done")
+
+
+def note_miss(run, text, answer, seconds):
+    """Keep a failed question for later fixes. File and command work is slow by nature, and so is /model."""
+    if text.lstrip().startswith("/") and not re.match(r"\s*/model\b", text):
+        return
+    why = misses.reasons_for(answer, seconds)
+    jobs = {s["name"] for s in run.steps if s["type"] == "tool_call"} & {"bash", "write_file", "edit_file", "web_fetch", "task"}
+    if "slow" in why and (jobs or text.lstrip().startswith("/")):
+        why.remove("slow")
+    if run.stop.is_set() and seconds > misses.SLOW and not jobs:
+        why = ["stopped after a long wait"]
+    misses.record(text, why, answer, seconds)
 
 
 def undo(session):

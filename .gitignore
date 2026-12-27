@@ -22,3 +22,8 @@ nohup.out
 .vscode/
 .venv/
 venv/
+
+# Questions the app failed on, and the updater's notes: private
+data/misses.db*
+data/update.json
+backups/

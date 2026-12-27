@@ -5,7 +5,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import agent, config, ingest, quick, store, tools
+from . import agent, config, ingest, misses, quick, store, tools
 
 INDEX = config.ROOT / "app" / "static" / "index.html"
 
@@ -136,6 +136,9 @@ class Handler(BaseHTTPRequestHandler):
                 w["event"].set()
                 return {"ok": True}
         raise KeyError("that request is no longer waiting")
+
+    def post_feedback(self, arg, q, body):
+        return {"ok": misses.record(str(body.get("question") or ""), "not helpful", str(body.get("answer") or ""))}
 
     def post_stop(self, arg, q, body):
         r = agent.runs.get(body.get("session_id"))

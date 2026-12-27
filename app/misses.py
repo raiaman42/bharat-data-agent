@@ -1,0 +1,130 @@
+"""Questions the app did not answer well, kept on this computer so they can be turned into fixes.
+
+Only a question that failed is stored, with the start of its answer and the reason. Nothing is sent anywhere. The file is
+data/misses.db, or the folder in BHARAT_PRIVATE. Set BHARAT_RECORD=0 to turn recording off.
+"""
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import time
+from contextlib import closing
+from pathlib import Path
+
+from . import config
+
+SLOW = 20  # seconds
+KEEP = 2000  # rows
+CANNOT = re.compile(r"\b(I (cannot|can.?t|can not|am unable|am not able|do not have|don.?t have|could not|couldn.?t)|it is not possible|"
+                    r"not possible to|(does|do) not (contain|include|provide|specify|cover|have|give)|(doesn.?t|don.?t) (contain|include|provide|"
+                    r"specify|cover|have|give)|no (data|information|dataset|table) (on|about|for|is|was)|likely includes?|beyond my)\b", re.I)
+PRIVATE = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "[email]"), (re.compile(r"\+?\d[\d ()-]{8,}\d"), "[number]"),
+           (re.compile(r"(?=\S*\d)[A-Za-z0-9_-]{24,}"), "[key]")]
+EXPLAINED = "the model wrote only the explanation"
+COLUMNS = ("key", "question", "answer", "reasons", "seconds", "source", "count", "first", "last", "status", "note", "closed")
+
+
+def path():
+    return Path(os.environ.get("BHARAT_PRIVATE") or config.DATA) / "misses.db"
+
+
+def connect():
+    path().parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(path(), timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE TABLE IF NOT EXISTS misses (key TEXT PRIMARY KEY, question TEXT, answer TEXT, reasons TEXT, seconds REAL, "
+               "source TEXT, count INTEGER, first REAL, last REAL, status TEXT, note TEXT, closed REAL)")
+    return db
+
+
+def clean(text, limit):
+    text = text[:limit * 4]
+    for pattern, mark in PRIVATE:
+        # "2014-15 to 2018-19" is a period, not a phone number.
+        text = pattern.sub(lambda m: m[0] if re.fullmatch(r"(19|20)\d\d\D+((19|20)?\d\d)(\D+(19|20)?\d\d)*", m[0]) else mark, text)
+    return text[:limit]
+
+
+def key_of(question, source):
+    plain = " ".join(re.findall(r"\w+", question.lower()))
+    return hashlib.sha256(f"{source}|{plain}".encode()).hexdigest()[:24]
+
+
+def reasons_for(answer, seconds=0):
+    """Why this answer counts as failed. An empty list means that nothing looks wrong."""
+    out = []
+    if answer.startswith("(failed:"):
+        out.append("error")
+    if "I could not tell which figures to plot" in answer:
+        out.append("graph not understood")
+    elif "The loaded data has no" in answer:
+        out.append("no data")
+    elif CANNOT.search(answer) and EXPLAINED not in answer:  # a "why" question is meant to say what the data cannot tell
+        out.append("refused")
+    if "**Check these figures:**" in answer:
+        out.append("figures not in the data")
+    if seconds > SLOW and EXPLAINED not in answer:
+        out.append("slow")
+    return out
+
+
+def record(question, reasons, answer="", seconds=0, source="mac"):
+    """Store one failed question. Never raises: a full disk must not break an answer."""
+    try:
+        reasons = [reasons] if isinstance(reasons, str) else list(reasons)
+        if not reasons or not question.strip() or os.environ.get("BHARAT_RECORD") == "0":
+            return False
+        now = time.time()
+        q = clean(question.strip(), 500)
+        merge([{"key": key_of(q, source), "question": q, "answer": clean(answer, 600), "reasons": reasons, "seconds": round(seconds, 1),
+                "source": source, "count": 1, "first": now, "last": now}], add=True)
+        return True
+    except Exception as e:
+        print(f"  Could not record the question: {e!r}")
+        return False
+
+
+def merge(rows, add=False):
+    """Add rows, for example those collected from a public site. The same rows can be merged again without harm."""
+    n = 0
+    with closing(connect()) as db, db:
+        for r in rows:
+            q, source = clean(str(r["question"]), 500), str(r.get("source") or "")[:20]
+            key, last = key_of(q, source), float(r["last"])  # the key is worked out here, so a row cannot replace another
+            reasons = {str(x)[:40] for x in r["reasons"]}
+            old = db.execute("SELECT * FROM misses WHERE key = ?", (key,)).fetchone()
+            if old and not add and old["last"] >= last:
+                continue
+            n += 1
+            count, first, status, note, closed = int(r.get("count") or 1), float(r["first"]), "open", "", None
+            if old:
+                count = old["count"] + 1 if add else max(old["count"], count)
+                reasons |= set(json.loads(old["reasons"]))
+                first, status, note, closed = min(old["first"], first), old["status"], old["note"], old["closed"]
+                if status == "fixed" and last > closed:  # the fix did not hold
+                    status, note, closed = "open", f"Failed again after: {note}", None
+            db.execute(f"INSERT OR REPLACE INTO misses ({','.join(COLUMNS)}) VALUES ({','.join('?' * len(COLUMNS))})",
+                       (key, q, clean(str(r.get("answer") or ""), 600), json.dumps(sorted(reasons)), float(r.get("seconds") or 0), source,
+                        count, first, last, status, note, closed))
+        db.execute("DELETE FROM misses WHERE key NOT IN (SELECT key FROM misses ORDER BY last DESC LIMIT ?)", (KEEP,))
+    return n
+
+
+def export(since=0, status=None):
+    """Failed questions as plain dicts, those asked most often first."""
+    if not path().exists():
+        return []
+    with closing(connect()) as db:
+        rows = [dict(r) for r in db.execute("SELECT * FROM misses WHERE last > ? ORDER BY count DESC, last DESC", (since,))]
+    for r in rows:
+        r["reasons"] = json.loads(r["reasons"])
+    return [r for r in rows if status is None or r["status"] == status]
+
+
+def close(key, status, note=""):
+    """Mark a question as fixed, or as skipped when no fix is wanted."""
+    if status not in ("fixed", "skipped", "open"):
+        raise ValueError(status)
+    with closing(connect()) as db, db:
+        return db.execute("UPDATE misses SET status = ?, note = ?, closed = ? WHERE key = ?", (status, note, time.time(), key)).rowcount

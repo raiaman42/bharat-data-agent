@@ -275,6 +275,10 @@ class Turn{
   closeAppr(id){const c=this.appr.get(id);if(c){const f=c.contains(document.activeElement);c.remove();this.appr.delete(id);if(f)$("input").focus()}}
   setSources(items){this.sources=Array.isArray(items)?items:[];this.blocks.forEach(b=>this.paint(b));this.foot.replaceChildren();if(this.sources.length)this.foot.append(h("button",{onclick:()=>this.show()},this.sources.length+(this.sources.length===1?" source":" sources")))}
   show(n){shown=this;drawPanel(n);panelOpen(true)}
+  // Tells the app that an answer missed the point. The question stays on this computer until someone reviews it.
+  rate(q){if(!q||this.rated)return;this.rated=true;const b=h("button",{title:"Save this question so the app can be improved"},"Not helpful");
+    b.onclick=async()=>{b.disabled=true;try{const r=await api("/api/feedback","POST",{question:q,answer:this.blocks.map(x=>x.buf).join("\n").slice(0,2000)});b.textContent=r.ok?"Saved for a fix":"Recording is off"}catch(x){b.disabled=false;toast(x.message)}};
+    this.el.append(h("div",{class:"small"},b))}
   finish(){this.live=false;this.flush();this.work?.remove();for(const id of[...this.appr.keys()])this.closeAppr(id);for(const t of this.tools.values())if(/^(Running|Needs)/.test(t.st.textContent)){t.st.textContent="No result";t.st.className="st off"}
     for(const a of this.agents)if(a.state==="Running"){a.state="Ended";const L=this.lanes.get(a.name);L.st.textContent="Ended";L.st.className="st off"}if(shown===this)drawPanel()}
 }
@@ -294,8 +298,8 @@ function drawEmpty(){if(!view||(view.childElementCount&&!view.querySelector(".em
   view.replaceChildren(h("div",{class:"empty"},h("h2",{},"Ask questions of India\u2019s open government data"),h("p",{},"Answers come from the data.gov.in datasets loaded on this computer, with sources. Rankings, totals and look-ups are instant; open-ended questions go to the model and take longer. The agent can also plan, read and edit workspace files, and hand work to sub-agents."),
     ex.length?h("div",{class:"ex"},ex.map(t=>h("button",{onclick:()=>send(t)},t))):ready&&!ds.length?h("button",{class:"pri",onclick:()=>{sideOpen(true);tab("data")}},"Add a dataset"):null))}
 async function openSession(id){const req=++openReq;sideOpen(false);if(run&&run.sid===id){sid=id;shown=run.turn;setView(run.view,run.title);drawPanel();markSession();sync();return}
-  try{const s=await api("/api/sessions/"+encodeURIComponent(id));if(req!==openReq)return;const v=h("div",{class:"thread"});let last=null;
-    for(const m of s.messages||[]){if(m.role==="user")v.append(h("div",{class:"user"},str(m.content)));else{const t=new Turn(false);if(m.sources)t.setSources(m.sources);for(const e of m.steps||[])t.on(e);if(m.content){t.endBlock(t.lane("main"),true);t.text(t.lane("main"),str(m.content))}t.finish();v.append(t.el);last=t}}
+  try{const s=await api("/api/sessions/"+encodeURIComponent(id));if(req!==openReq)return;const v=h("div",{class:"thread"});let last=null,asked="";
+    for(const m of s.messages||[]){if(m.role==="user"){asked=str(m.content);v.append(h("div",{class:"user"},asked))}else{const t=new Turn(false);if(m.sources)t.setSources(m.sources);for(const e of m.steps||[])t.on(e);if(m.content){t.endBlock(t.lane("main"),true);t.text(t.lane("main"),str(m.content))}t.finish();t.rate(asked);v.append(t.el);last=t}}
     sid=id;shown=last;setView(v,s.title);drawPanel();markSession();sync()}catch(e){toast(e.message)}}
 function markSession(){for(const r of $("p-chats").children){const on=r.dataset.id===sid&&!!sid;r.classList.toggle("on",on);r.firstChild?.setAttribute?.("aria-current",on)}}
 async function loadSessions(){const l=await api("/api/sessions");
@@ -312,7 +316,7 @@ async function send(text){text=text.trim();if(!text)return;if(!ready)return toas
     const rd=res.body.getReader(),dec=new TextDecoder(),p=sseParser(on);for(;;){const{value,done:d}=await rd.read();if(d)break;p.push(dec.decode(value,{stream:true}));if(done)break}
     if(!done){p.push(dec.decode());p.end();if(!done&&!r.stopped)turn.on({type:"error",message:"The connection closed before the reply finished."})}else rd.cancel().catch(()=>{})
   }catch(e){if(!r.stopped)turn.on({type:"error",message:e.message})}
-  if(r.stopped)turn.on({type:"notice",text:"Stopped."});clearTimeout(r.kill);turn.finish();run=null;sync();
+  if(r.stopped)turn.on({type:"notice",text:"Stopped."});clearTimeout(r.kill);turn.finish();turn.rate(text);run=null;sync();
   tried(loadSessions());refresh();if(!$("p-files").hidden)tried(loadFiles());if(!$("p-memory").hidden&&document.activeElement!==$("mem"))tried(loadMemory())}
 function stop(){const r=run;if(!r||r.stopped)return;r.stopped=true;$("stop").disabled=true;const kill=()=>r.ctl.abort();
   if(r.sid){api("/api/stop","POST",{session_id:r.sid}).catch(kill);r.kill=setTimeout(kill,6000)}else kill();setTimeout(()=>$("stop").disabled=false,1000)}
