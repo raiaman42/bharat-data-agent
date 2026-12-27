@@ -6,7 +6,7 @@ How a question the app failed on becomes a fix.
 2. **Fix.** Once a day, Claude reads the open questions, finds what they have in common, and writes fixes on a branch, each with new tests.
 3. **Check.** `python3 loop/check.py --misses data/misses.db` must pass.
 4. **Approve.** The owner sees each question with its old and new answer, and says yes or no. Nothing reaches `main` before that.
-5. **Deploy.** After a yes, the batch goes to `main`. A Mac with `"auto_update": true` in `config/settings.json` tests it again and installs it within about an hour, when no chat is running. A public site on Render builds it by itself.
+5. **Deploy.** After a yes, the batch goes to `main`. A Mac with `"auto_update": true` in `config/settings.json` tests it again and installs it within about an hour, when no chat is running. A public site on Render builds it by itself only if the service is connected to GitHub. Otherwise use **Manual Deploy > Deploy latest commit** in Render.
 6. **Close.** Fixed questions are marked. If one fails again, it opens again.
 
 ## Rules for a batch
