@@ -7,6 +7,9 @@ on:
       minutes:
         description: Stop downloading after this many minutes
         default: "240"
+      workers:
+        description: Requests at the same time
+        default: "3"
 permissions:
   contents: write
 concurrency: library
@@ -24,10 +27,11 @@ jobs:
           path: work
           key: library-${{ github.run_id }}
           restore-keys: library-
-      - run: python scripts/build_library.py --work work --minutes "$MINUTES"
+      - run: python scripts/build_library.py --work work --minutes "$MINUTES" --workers "$WORKERS"
         env:
           DATA_GOV_IN_API_KEY: ${{ secrets.DATA_GOV_IN_API_KEY }}
           MINUTES: ${{ inputs.minutes }}
+          WORKERS: ${{ inputs.workers }}
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -51,6 +51,9 @@ class Limited(Exception):
     """data.gov.in asked for a pause."""
 
 
+problems = collections.Counter()
+
+
 def get(route, tries=5, wait=90, **q):
     req = urllib.request.Request(f"{API}{route}?{urllib.parse.urlencode({'format': 'json', **q})}",
                                  headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; bharat-data-agent)"})
@@ -63,10 +66,9 @@ def get(route, tries=5, wait=90, **q):
                 sys.exit(f"data.gov.in refused the key (HTTP {e.code}).")
             if e.code == 429:
                 raise Limited
-        except (OSError, ValueError):
-            pass
-        except Exception as e:  # http.client.IncompleteRead
-            print(f"  {route}: {type(e).__name__}")
+            problems[f"HTTP {e.code}"] += 1
+        except Exception as e:  # a timeout, a cut connection or broken JSON
+            problems[type(e).__name__] += 1
         time.sleep(2 ** attempt)
     return {}
 
@@ -118,7 +120,7 @@ def pick(records):
     return sorted((r for _, r in best.values()), key=order)
 
 
-def download(chosen, work, key, minutes):
+def download(chosen, work, key, minutes, workers):
     end, pause, lock, seen = time.time() + minutes * 60, [0.0], threading.Lock(), collections.Counter()
 
     def one(r):
@@ -149,10 +151,14 @@ def download(chosen, work, key, minutes):
                                  "records": rows} if whole else {}, ensure_ascii=False), "utf-8")
         with lock:
             seen["kept" if whole else "left out"] += 1
-            if sum(seen.values()) % 250 == 0:
-                print(dict(seen), flush=True)
     (work / "raw").mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(10) as ex:
+
+    def report():
+        while time.time() < end:
+            time.sleep(60)
+            print(f"{time.strftime('%H:%M')} {dict(seen)} {dict(problems)}", flush=True)
+    threading.Thread(target=report, daemon=True).start()
+    with ThreadPoolExecutor(workers) as ex:
         list(ex.map(one, chosen))
     print(dict(seen), flush=True)
 
@@ -174,6 +180,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--work", type=Path, required=True, help="folder that keeps what was downloaded")
     p.add_argument("--minutes", type=float, default=60, help="stop downloading after this long")
+    p.add_argument("--workers", type=int, default=3, help="requests at the same time")
     p.add_argument("--most", type=int, default=20_000, help="at most this many datasets")
     p.add_argument("--refresh", action="store_true", help="read the catalogue again instead of using the stored choice")
     p.add_argument("--to", type=Path, default=library.path())
@@ -193,7 +200,7 @@ def main():
             f.write(json.dumps([[r["id"], r["title"]] for r in pick(catalogue(a.work))], ensure_ascii=False).encode())
     chosen = [{"id": i, "title": t} for i, t in json.loads(gzip.decompress(CHOSEN.read_bytes()))][:a.most]
     print(f"{len(chosen):,} datasets chosen", flush=True)
-    download(chosen, a.work, key, a.minutes)
+    download(chosen, a.work, key, a.minutes, a.workers)
     n = library.build(tables(chosen, a.work, {d["id"] for d in store.datasets()}), a.to)
     print(f"{n:,} datasets, {a.to.stat().st_size / 1e6:.1f} MB")
 
