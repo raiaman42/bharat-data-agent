@@ -51,12 +51,12 @@ class Limited(Exception):
     """data.gov.in asked for a pause."""
 
 
-def get(route, **q):
+def get(route, tries=5, wait=90, **q):
     req = urllib.request.Request(f"{API}{route}?{urllib.parse.urlencode({'format': 'json', **q})}",
                                  headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0 (compatible; bharat-data-agent)"})
-    for attempt in range(5):
+    for attempt in range(tries):
         try:
-            with urllib.request.urlopen(req, timeout=90) as r:
+            with urllib.request.urlopen(req, timeout=wait) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
@@ -131,7 +131,7 @@ def download(chosen, work, key, minutes):
                 return
             time.sleep(max(0, pause[0] - time.time()))
             try:
-                j = get("resource/" + r["id"], **{"api-key": key, "limit": ROWS, "offset": len(rows)})
+                j = get("resource/" + r["id"], 2, 30, **{"api-key": key, "limit": ROWS, "offset": len(rows)})
             except Limited:
                 with lock:
                     seen["pauses"] += 1
@@ -152,7 +152,7 @@ def download(chosen, work, key, minutes):
             if sum(seen.values()) % 250 == 0:
                 print(dict(seen), flush=True)
     (work / "raw").mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(6) as ex:
+    with ThreadPoolExecutor(10) as ex:
         list(ex.map(one, chosen))
     print(dict(seen), flush=True)
 
