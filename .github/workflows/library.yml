@@ -9,7 +9,7 @@ on:
         default: "240"
       workers:
         description: Requests at the same time
-        default: "3"
+        default: "2"
 permissions:
   contents: write
 concurrency: library

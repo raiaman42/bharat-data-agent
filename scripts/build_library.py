@@ -69,7 +69,8 @@ def get(route, tries=5, wait=90, **q):
             problems[f"HTTP {e.code}"] += 1
         except Exception as e:  # a timeout, a cut connection or broken JSON
             problems[type(e).__name__] += 1
-        time.sleep(2 ** attempt)
+        if attempt + 1 < tries:
+            time.sleep(2 ** attempt)
     return {}
 
 
@@ -120,28 +121,58 @@ def pick(records):
     return sorted((r for _, r in best.values()), key=order)
 
 
+class Pace:
+    """When requests may start. data.gov.in drops every connection for some minutes after too many requests, so a drop means
+    a rest and a slower pace, and a long run without one means a slightly faster pace."""
+    REST, FASTEST, SLOWEST = 180, 1.0, 20.0
+
+    def __init__(self, gap=2.0):
+        self.gap, self.next, self.well, self.rests, self.lock = gap, 0.0, 0, 0, threading.Lock()
+
+    def wait(self):
+        with self.lock:
+            now = time.time()
+            start = self.next = max(now, self.next + self.gap)
+        time.sleep(start - now)
+
+    def good(self):
+        with self.lock:
+            self.well += 1
+            if self.well % 60 == 0:
+                self.gap = max(self.FASTEST, self.gap * 0.93)
+
+    def dropped(self):
+        with self.lock:
+            if self.next < time.time() + self.REST / 2:  # requests that were under way together count as one drop
+                self.gap, self.well, self.rests = min(self.SLOWEST, self.gap * 1.4), 0, self.rests + 1
+                self.next = time.time() + self.REST
+
+
 def download(chosen, work, key, minutes, workers):
-    end, pause, lock, seen = time.time() + minutes * 60, [0.0], threading.Lock(), collections.Counter()
+    end, pace, lock, seen = time.time() + minutes * 60, Pace(), threading.Lock(), collections.Counter()
 
     def one(r):
         f = work / "raw" / (r["id"] + ".json")
         if f.exists():
             return
-        rows, first = [], None
+        rows, first, bad = [], None, 0
         while first is None or len(rows) < int(first.get("total") or 0):
+            pace.wait()
             if time.time() > end:
                 return
-            time.sleep(max(0, pause[0] - time.time()))
             try:
-                j = get("resource/" + r["id"], 2, 30, **{"api-key": key, "limit": ROWS, "offset": len(rows)})
+                j = get("resource/" + r["id"], 1, 30, **{"api-key": key, "limit": ROWS, "offset": len(rows)})
             except Limited:
-                with lock:
-                    seen["pauses"] += 1
-                    pause[0] = max(pause[0], time.time() + 60)
-                continue
+                j = {}
             if "records" not in j:
-                seen["failed"] += 1
-                return
+                pace.dropped()
+                bad += 1
+                if bad == 4:
+                    with lock:
+                        seen["failed"] += 1
+                    return
+                continue
+            pace.good()
             first = first or j
             rows += j["records"]
             if int(first.get("total") or 0) > ROWS or not j["records"]:
@@ -156,7 +187,7 @@ def download(chosen, work, key, minutes, workers):
     def report():
         while time.time() < end:
             time.sleep(60)
-            print(f"{time.strftime('%H:%M')} {dict(seen)} {dict(problems)}", flush=True)
+            print(f"{time.strftime('%H:%M')} {dict(seen)} {dict(problems)} gap {pace.gap:.1f} s, {pace.rests} rests", flush=True)
     threading.Thread(target=report, daemon=True).start()
     with ThreadPoolExecutor(workers) as ex:
         list(ex.map(one, chosen))

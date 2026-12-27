@@ -99,6 +99,15 @@ class Library(unittest.TestCase):
         self.assertEqual([x["title"] for x in src], [SETS[4]["title"]])
         self.assertNotIn("| Permits", public.answer("ratio of kite licences in Goa")[0])
 
+    def test_the_download_slows_down_when_connections_drop(self):
+        p = build_library.Pace(gap=2.0)
+        p.dropped()
+        p.dropped()  # the same drop, seen by a second request
+        self.assertEqual((round(p.gap, 2), p.rests), (2.8, 1))
+        for _ in range(60):
+            p.good()
+        self.assertLess(p.gap, 2.8)
+
     def test_a_year_column_holds_years(self):
         t = quick.Table(SETS[4])
         self.assertEqual((t.year, len(t.measures)), (None, 2))
