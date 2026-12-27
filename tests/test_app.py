@@ -147,6 +147,10 @@ class T(unittest.TestCase):
     def test_invented_figures_are_caught(self):
         q = [call("query_data", sql="SELECT * FROM rice_output WHERE state='Assam'")]
         self.assertEqual(agent.unsupported("20 lakh, 1,234.6 and 2017 [44]; 99", "1234.56 | 20"), ["99"])
+        wages = "2014-15 | 143.92\n2018-19 | 179.12"
+        self.assertEqual(agent.unsupported("It rose from 143.92 to 179.12, by 35.20 or 24.5%.", wages), [])
+        self.assertEqual(agent.unsupported("It rose from 143.92 to 179.12, by 45.20 or 34.5%.", wages), ["45.20", "34.5"])
+        self.assertEqual(agent.unsupported("It rose by 35.20.", wages), ["35.20"])  # nothing shows what was subtracted
         script(q, "Assam made 512", "Assam made 20")
         self.assertEqual(run("Assam?")[0].messages[-1]["content"], "Assam made 20")
         script(q, "Assam made 512", "Assam made 512")

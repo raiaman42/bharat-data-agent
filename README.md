@@ -154,7 +154,7 @@ Run the tests with `python3 -m unittest discover tests`. They need no model and 
 - **Simple to install.** One command, and only the Python standard library.
 - **Instant answers to common questions.** Rankings, totals, look-ups and comparisons that fit one table take under a second: test questions took 0.2 to 0.6 seconds each on a 2-core Intel MacBook Air with 8 GB of memory, and all were right. They work while the model is still warming up, and no model is involved that could invent a figure.
 - **Answers from the whole table.** Rankings and totals come from SQL, not from the few rows a search returns.
-- **Checks on the model.** Figures that appear in no tool result are sent back to the model once, and marked if they remain. Published "Total" rows are kept out of rankings.
+- **Checks on the model.** Figures that appear in no tool result are sent back to the model once, and marked if they remain. A correct difference or percentage passes when both of its source figures are in the same line. Published "Total" rows are kept out of rankings.
 - **Sources.** Answers cite datasets, and the panel links to the dataset's page on data.gov.in where one was found (7 of the 13 datasets; the others link to the home page).
 - **You stay in control.** Commands, web pages and file changes wait for your approval. File tools can't leave the workspace, SQL is read-only, and other websites can't use the local server.
 - **Extensible.** Datasets, commands, skills, hooks and MCP servers can be added without changing the code.

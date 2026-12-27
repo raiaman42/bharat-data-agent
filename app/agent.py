@@ -82,15 +82,22 @@ def numbers(text):
 
 
 def unsupported(answer, evidence):
-    """Figures in the answer that no tool result contains, allowing for rounding. Small counts and years are skipped."""
+    """Figures in the answer that no tool result contains, allowing for rounding. Small counts and years are skipped, and
+    so is a correct difference or percentage of two figures from the data that stand in the same line."""
     have = {float(n) for n in numbers(evidence)}
     bad = []
-    for n in numbers(re.sub(r"\[\d+\]", "", answer)):
-        v, places = float(n), len(n.partition(".")[2])
-        if v in have or ("." not in n and (v <= 31 or v == 100 or 1900 <= v <= 2100)):
-            continue
-        if not any(round(h, places) == v for h in have):
-            bad.append(n)
+    for line in re.sub(r"\[\d+\]", "", answer).splitlines():
+        known = [float(n) for n in dict.fromkeys(numbers(line)) if float(n) in have]
+        pairs = [(a, b) for a in known for b in known if a > b]
+        sums = {a - b for a, b in pairs}
+        parts = {x for a, b in pairs if b > 0 for x in (100 * b / a, 100 * (a - b) / b, 100 * (a - b) / a)}
+        percents = {n.replace(",", "") for n in re.findall(r"(\d[\d,]*(?:\.\d+)?) ?(?:%|per ?cent)", line)}
+        for n in numbers(line):
+            v, places = float(n), len(n.partition(".")[2])
+            if v in have or ("." not in n and (v <= 31 or v == 100 or 1900 <= v <= 2100)):
+                continue
+            if not any(round(h, places) == v for h in have | (parts if n in percents else sums)):
+                bad.append(n)
     return list(dict.fromkeys(bad))
 
 
