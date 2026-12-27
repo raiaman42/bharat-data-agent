@@ -96,7 +96,8 @@ def main():
     ok, out = tests(ROOT)
     if not ok:
         bad.append("tests fail:\n" + out)
-    ok, out = tests(ROOT, BHARAT_PUBLIC="1", BHARAT_OWNER_TOKEN="x" * 32)  # as in the public site's build
+    ok, out = tests(ROOT, BHARAT_PUBLIC="1", BHARAT_OWNER_TOKEN="x" * 32,
+                    BHARAT_QUESTIONS_REPO="nobody/none", BHARAT_QUESTIONS_TOKEN="x")  # as in the public site's build
     if not ok:
         bad.append("tests fail with the public site's settings:\n" + out)
     with tempfile.TemporaryDirectory() as tmp:

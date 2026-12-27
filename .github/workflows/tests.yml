@@ -25,3 +25,5 @@ jobs:
         env:
           BHARAT_PUBLIC: "1"
           BHARAT_OWNER_TOKEN: not-a-real-token-only-for-tests
+          BHARAT_QUESTIONS_REPO: nobody/not-a-real-repository
+          BHARAT_QUESTIONS_TOKEN: not-a-real-token-only-for-tests

@@ -17,6 +17,8 @@ class T(unittest.TestCase):
         self.env = mock.patch.dict(os.environ, BHARAT_PRIVATE=self.dir.name)
         self.env.start()
         os.environ.pop("BHARAT_RECORD", None)
+        os.environ.pop("BHARAT_QUESTIONS_REPO", None)  # the site's build has the real ones
+        os.environ.pop("BHARAT_QUESTIONS_TOKEN", None)
 
     def tearDown(self):
         self.env.stop()
