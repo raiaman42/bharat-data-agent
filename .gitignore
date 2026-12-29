@@ -29,3 +29,5 @@ data/update.json
 backups/
 # Python packages
 *.whl
+evaluation/out/
+evaluation/sessions/

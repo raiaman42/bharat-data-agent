@@ -1,0 +1,36 @@
+# Runs the 800-question evaluation in 20 parallel parts. Push to the branch "evaluation-800" to start it.
+name: Evaluate 800 questions
+on:
+  push:
+    branches: [evaluation-800]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: |
+          python - <<'P'
+          import sys; sys.path.insert(0, ".")
+          import start
+          print(start.llama_server())
+          for k in (start.EMBED, start.CHAT["4b"]): print(start.model(k[1], k[2], k[0]))
+          P
+      - run: python evaluation/runner.py
+        env:
+          PART: ${{ matrix.part }}
+          PARTS: 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: part-${{ matrix.part }}
+          path: evaluation/out/
