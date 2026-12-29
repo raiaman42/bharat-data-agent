@@ -5,3 +5,6 @@
 - `runner.py`: asks each question four ways (`fast`, `sql`, `rag`, `closed`).
 - `score800.py`: the scoring rules.
 - `gen.py`, `build.py`, `added.py`: how the questions and the corpus were made. Their paths point to the machine they were written on.
+- `results800.jsonl`: raw replies with tool calls. `answers-and-labels.csv`: replies with both labels. `summary.txt`: all totals, made by `final.py`.
+
+A second AI agent recomputed all 800 references. It disagreed on two (R142, A042), which had counted a national total as a state. They are corrected here. A human check of 40 questions is pending.

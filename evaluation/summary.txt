@@ -1,0 +1,43 @@
+n 800
+closed {'w': 427, 'a': 291, 'c': 82} 0.102 (8.3, 12.5) rel -0.431
+    lookup 200 {'w': 95, 'a': 105}
+    ranking 160 {'a': 41, 'w': 97, 'c': 22}
+    aggregate 160 {'w': 80, 'a': 78, 'c': 2}
+    comparison 120 {'w': 52, 'a': 67, 'c': 1}
+    unanswerable 160 {'w': 103, 'c': 57}
+rag {'w': 124, 'c': 626, 'a': 50} 0.782 (75.3, 81.0) rel 0.627
+    lookup 200 {'c': 199, 'a': 1}
+    ranking 160 {'c': 79, 'w': 60, 'a': 21}
+    aggregate 160 {'w': 61, 'c': 74, 'a': 25}
+    comparison 120 {'c': 114, 'w': 3, 'a': 3}
+    unanswerable 160 {'c': 160}
+sql {'c': 719, 'a': 36, 'w': 45} 0.899 (87.6, 91.8) rel 0.843
+    lookup 200 {'c': 185, 'a': 15}
+    ranking 160 {'c': 146, 'w': 6, 'a': 8}
+    aggregate 160 {'c': 139, 'a': 7, 'w': 14}
+    comparison 120 {'c': 105, 'w': 9, 'a': 6}
+    unanswerable 160 {'c': 144, 'w': 16}
+full {'c': 723, 'w': 49, 'a': 28} 0.904 (88.1, 92.2) rel 0.843
+    lookup 200 {'c': 191, 'w': 2, 'a': 7}
+    ranking 160 {'c': 146, 'w': 6, 'a': 8}
+    aggregate 160 {'c': 137, 'w': 16, 'a': 7}
+    comparison 120 {'c': 105, 'w': 9, 'a': 6}
+    unanswerable 160 {'c': 144, 'w': 16}
+sql rag all (149, 56, 6.17921602910866e-11)
+sql rag answerable (149, 40, 5.67552722947101e-16)
+sql rag unans (0, 16, 3.0517578125e-05)
+full sql all (9, 5, 0.4239501953125)
+full sql answerable (9, 5, 0.4239501953125)
+full sql unans (0, 0, 1)
+full rag all (147, 50, 2.84579873367614e-12)
+full rag answerable (147, 34, 6.022054837539429e-18)
+full rag unans (0, 16, 3.0517578125e-05)
+fast 121 Counter({'c': 116, 'w': 5}) ['A007', 'A119', 'L010', 'L134', 'R007'] unans 0
+ sql on same Counter({'c': 112, 'a': 8, 'w': 1}) fixed ['L047', 'L063', 'L088', 'L098', 'L113', 'L132', 'L141', 'L163', 'R035'] broke ['A007', 'A119', 'L010', 'L134', 'R007']
+warn 104 Counter({'c': 96, 'w': 6, 'a': 2})
+warned wrong ['A057', 'A098', 'A105', 'A109', 'A130', 'C052']
+closed median s 16.795
+rag median s 74.0
+sql median s 353.65999999999997
+fast median s 0.21
+sql wrong ['A028', 'A042', 'A052', 'A053', 'A054', 'A057', 'A096', 'A098', 'A105', 'A109', 'A122', 'A130', 'A132', 'A142', 'C005', 'C015', 'C023', 'C027', 'C052', 'C089', 'C093', 'C095', 'C119', 'R008', 'R035', 'R070', 'R128', 'R132', 'R151', 'U014', 'U016', 'U026', 'U038', 'U042', 'U046', 'U052', 'U106', 'U110', 'U114', 'U118', 'U134', 'U136', 'U146', 'U150', 'U154']
