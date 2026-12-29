@@ -1,0 +1,28 @@
+# Gathers the parts of an evaluation run and puts them on the branch "evaluation-results".
+name: Collect evaluation results
+on:
+  push:
+    branches: [evaluation-collect]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 52470237016
+          github-token: ${{ github.token }}
+          path: parts
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B evaluation-results
+          cat parts/*/part-*.jsonl > evaluation/results800.jsonl
+          wc -l evaluation/results800.jsonl
+          git add evaluation/results800.jsonl
+          git commit -m "Add the evaluation answers [skip render]"
+          git push -f origin evaluation-results
